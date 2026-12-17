@@ -1,5 +1,6 @@
 import { Suspense } from "react";
 import { PublicLayout } from "@/components/layout/PublicLayout";
+import { AnimatedTeamSection } from "@/components/public/AnimatedTeamSection";
 import type { FaqItem } from "@/components/public/FAQAccordion";
 import {
   AboutPackntrySection,
@@ -21,6 +22,34 @@ import {
 } from "@/components/public/LandingSections";
 import { APP_IDENTITY } from "@/config/app";
 import { getPublicLandingData } from "@/modules/commerce/public-catalogue";
+
+const ILLUSTRATIVE_TEAM_PORTRAITS = [
+  {
+    name: "Illustrative portrait one",
+    image:
+      "https://images.unsplash.com/photo-1500648767791-00dcc994a43e?auto=format&fit=crop&w=480&q=80",
+  },
+  {
+    name: "Illustrative portrait two",
+    image:
+      "https://images.unsplash.com/photo-1534528741775-53994a69daeb?auto=format&fit=crop&w=480&q=80",
+  },
+  {
+    name: "Illustrative portrait three",
+    image:
+      "https://images.unsplash.com/photo-1506794778202-cad84cf45f1d?auto=format&fit=crop&w=480&q=80",
+  },
+  {
+    name: "Illustrative portrait four",
+    image:
+      "https://images.unsplash.com/photo-1531123897727-8f129e1688ce?auto=format&fit=crop&w=480&q=80",
+  },
+  {
+    name: "Illustrative portrait five",
+    image:
+      "https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=480&q=80",
+  },
+];
 
 function parseVerifiedTestimonials(raw: unknown): VerifiedTestimonial[] {
   if (!Array.isArray(raw)) return [];
@@ -115,6 +144,11 @@ async function LandingPageContent() {
       <MeraVyaparShowcaseSection demoUrl={meraVyaparDemoUrl} />
       <WhyChoosePackntrySection />
       <VerifiedTestimonialsSection testimonials={testimonials} />
+      <AnimatedTeamSection
+        title="People behind the work"
+        description="Packaging and dependable service come together through people working carefully across every stage."
+        members={ILLUSTRATIVE_TEAM_PORTRAITS}
+      />
       <FaqSection faqs={faqs} />
       <FinalCtaSection />
     </PublicLayout>

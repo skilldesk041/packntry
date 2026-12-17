@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  createUserWithEmailAndPassword,
+  sendEmailVerification,
+  signInWithEmailAndPassword,
+  updateProfile,
+} from "firebase/auth";
 import { BarChart3, Factory, LayoutGrid, LogIn, Mail, Package, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
@@ -11,6 +17,7 @@ import { Input, PasswordInput } from "@/components/forms/Input";
 import { Button } from "@/components/ui/Button";
 import { APP_IDENTITY } from "@/config/app";
 import { authClient } from "@/lib/auth-client";
+import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 import { cn } from "@/lib/utils";
 
 export interface AuthFormProps {
@@ -61,6 +68,32 @@ export function AuthForm({
     setInfoMessage(null);
 
     try {
+      const useFirebasePortal =
+        (redirectTo === "/customer" || redirectTo === "/saas") && isFirebaseConfigured();
+
+      if (useFirebasePortal) {
+        const fbAuth = getFirebaseAuth();
+        if (fbAuth) {
+          if (mode === "register") {
+            const cred = await createUserWithEmailAndPassword(fbAuth, email.trim(), password);
+            if (name.trim()) {
+              await updateProfile(cred.user, { displayName: name.trim() });
+            }
+            await sendEmailVerification(cred.user).catch(() => undefined);
+            setInfoMessage(
+              `Account created for ${cred.user.email}. Verification email sent via Firebase Auth.`
+            );
+            return;
+          }
+
+          const cred = await signInWithEmailAndPassword(fbAuth, email.trim(), password);
+          setInfoMessage(`Signed in as ${cred.user.email}. Redirecting...`);
+          router.push(redirectTo);
+          router.refresh();
+          return;
+        }
+      }
+
       if (mode === "register") {
         const res = await authClient.signUp.email({
           email: email.trim(),
@@ -89,8 +122,26 @@ export function AuthForm({
 
       router.push(redirectTo);
       router.refresh();
-    } catch {
-      setErrorMessage("Authentication service is currently unavailable.");
+    } catch (err) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code: unknown }).code)
+          : "";
+      if (code === "auth/email-already-in-use") {
+        setErrorMessage("An account with this email already exists.");
+      } else if (
+        code === "auth/invalid-credential" ||
+        code === "auth/wrong-password" ||
+        code === "auth/user-not-found"
+      ) {
+        setErrorMessage("Invalid email or password.");
+      } else if (code === "auth/weak-password") {
+        setErrorMessage("Password is too weak. Please use at least 10 characters.");
+      } else if (code === "auth/operation-not-allowed") {
+        setErrorMessage("Email/Password sign-in is not enabled in Firebase Console yet.");
+      } else {
+        setErrorMessage("Authentication service is currently unavailable.");
+      }
     } finally {
       setSubmitting(false);
     }
