@@ -1,0 +1,213 @@
+import "server-only";
+import { and, eq } from "drizzle-orm";
+import { headers } from "next/headers";
+import { cache } from "react";
+import { getAuth } from "@/server/auth/better-auth";
+import { PERMISSION_CODES, ROLE_CODES, type PermissionCode } from "@/server/auth/constants";
+import { getDb } from "@/server/db/client";
+import {
+  organizationMemberships,
+  organizations,
+  permissions,
+  rolePermissions,
+  roles,
+  membershipRoles,
+  userPlatformRoles,
+  users,
+} from "@/server/db/schema";
+import { AuthenticationError, AuthorizationError } from "@/server/errors";
+
+export interface AuthenticatedContext {
+  sessionId: string;
+  userId: string;
+  email: string;
+  displayName: string | null;
+  emailVerified: boolean;
+  twoFactorEnabled: boolean;
+  status: string;
+}
+
+/**
+ * Request-scoped deduplicated session lookup.
+ * Nested layouts/components within the same server request reuse this result.
+ */
+export const getSession = cache(async (): Promise<AuthenticatedContext | null> => {
+  try {
+    const auth = getAuth();
+    const requestHeaders = await headers();
+    const result = await auth.api.getSession({
+      headers: requestHeaders,
+    });
+
+    if (!result?.session || !result?.user) {
+      return null;
+    }
+
+    const db = getDb();
+    const [dbUser] = await db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+        emailVerified: users.emailVerified,
+        twoFactorEnabled: users.twoFactorEnabled,
+        status: users.status,
+      })
+      .from(users)
+      .where(eq(users.id, result.user.id))
+      .limit(1);
+
+    if (!dbUser) {
+      return null;
+    }
+
+    return {
+      sessionId: result.session.id,
+      userId: dbUser.id,
+      email: dbUser.email,
+      displayName: dbUser.displayName,
+      emailVerified: dbUser.emailVerified,
+      twoFactorEnabled: dbUser.twoFactorEnabled,
+      status: dbUser.status,
+    };
+  } catch {
+    return null;
+  }
+});
+
+export async function requireSession(): Promise<AuthenticatedContext> {
+  const session = await getSession();
+  if (!session) {
+    throw new AuthenticationError("Authentication is required.");
+  }
+  return session;
+}
+
+export async function requireActiveUser(): Promise<AuthenticatedContext> {
+  const session = await requireSession();
+  if (session.status !== "active") {
+    throw new AuthorizationError("Account is not active.");
+  }
+  if (!session.emailVerified) {
+    throw new AuthorizationError("Email verification is required.");
+  }
+  return session;
+}
+
+export const getUserPlatformPermissions = cache(async (userId: string): Promise<Set<string>> => {
+  const db = getDb();
+  const rows = await db
+    .select({ code: permissions.code })
+    .from(userPlatformRoles)
+    .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+    .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
+    .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+    .where(and(eq(userPlatformRoles.userId, userId), eq(roles.scope, "platform")));
+
+  return new Set(rows.map((r) => r.code));
+});
+
+export async function requireOrganizationMembership(
+  organizationId: string,
+  userId?: string
+): Promise<{
+  membershipId: string;
+  organizationId: string;
+  organizationType: string;
+}> {
+  const actorId = userId ?? (await requireActiveUser()).userId;
+  const db = getDb();
+
+  const [row] = await db
+    .select({
+      membershipId: organizationMemberships.id,
+      organizationId: organizations.id,
+      organizationType: organizations.organizationType,
+      orgStatus: organizations.status,
+      membershipStatus: organizationMemberships.status,
+    })
+    .from(organizationMemberships)
+    .innerJoin(organizations, eq(organizationMemberships.organizationId, organizations.id))
+    .where(
+      and(
+        eq(organizationMemberships.organizationId, organizationId),
+        eq(organizationMemberships.userId, actorId)
+      )
+    )
+    .limit(1);
+
+  if (!row || row.membershipStatus !== "active" || row.orgStatus !== "active") {
+    throw new AuthorizationError("Active organization membership is required.");
+  }
+
+  return {
+    membershipId: row.membershipId,
+    organizationId: row.organizationId,
+    organizationType: row.organizationType,
+  };
+}
+
+export async function requirePermission(
+  permission: PermissionCode,
+  organizationId?: string
+): Promise<AuthenticatedContext> {
+  const user = await requireActiveUser();
+
+  const platformPerms = await getUserPlatformPermissions(user.userId);
+  if (platformPerms.has(permission)) {
+    return user;
+  }
+
+  if (organizationId) {
+    const membership = await requireOrganizationMembership(organizationId, user.userId);
+    const db = getDb();
+    const orgPerms = await db
+      .select({ code: permissions.code })
+      .from(membershipRoles)
+      .innerJoin(roles, eq(membershipRoles.roleId, roles.id))
+      .innerJoin(rolePermissions, eq(roles.id, rolePermissions.roleId))
+      .innerJoin(permissions, eq(rolePermissions.permissionId, permissions.id))
+      .where(
+        and(
+          eq(membershipRoles.membershipId, membership.membershipId),
+          eq(roles.scope, "organization")
+        )
+      );
+
+    if (orgPerms.some((p) => p.code === permission)) {
+      return user;
+    }
+  }
+
+  throw new AuthorizationError(`Missing required permission: ${permission}`);
+}
+
+export async function requirePlatformAdministrator(): Promise<AuthenticatedContext> {
+  const user = await requireActiveUser();
+  const db = getDb();
+  const rows = await db
+    .select({ code: roles.code })
+    .from(userPlatformRoles)
+    .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+    .where(eq(userPlatformRoles.userId, user.userId));
+
+  const hasAdminRole = rows.some(
+    (r) => r.code === ROLE_CODES.SUPER_ADMIN || r.code === ROLE_CODES.PLATFORM_ADMIN
+  );
+  if (!hasAdminRole) {
+    throw new AuthorizationError("Platform administrator privileges are required.");
+  }
+  return user;
+}
+
+export async function requireSuperAdminWithMfa(): Promise<AuthenticatedContext> {
+  const user = await requirePlatformAdministrator();
+  if (!user.twoFactorEnabled) {
+    throw new AuthorizationError("Multi-factor authentication (TOTP) is required for Super Admin.");
+  }
+  const perms = await getUserPlatformPermissions(user.userId);
+  if (!perms.has(PERMISSION_CODES.PLATFORM_ROLES_MANAGE)) {
+    throw new AuthorizationError("Super Admin permission is required.");
+  }
+  return user;
+}

@@ -1,0 +1,33 @@
+import type { Metadata } from "next";
+import { Inter, Manrope } from "next/font/google";
+import { APP_IDENTITY, getPublicAppUrl } from "@/config/app";
+import "./globals.css";
+
+const inter = Inter({
+  variable: "--font-inter",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+const manrope = Manrope({
+  variable: "--font-manrope",
+  subsets: ["latin"],
+  display: "swap",
+});
+
+export const metadata: Metadata = {
+  metadataBase: new URL(getPublicAppUrl()),
+  title: {
+    default: `${APP_IDENTITY.name} — ${APP_IDENTITY.tagline}`,
+    template: `%s | ${APP_IDENTITY.name}`,
+  },
+  description: APP_IDENTITY.description,
+};
+
+export default function RootLayout({ children }: LayoutProps<"/">) {
+  return (
+    <html lang="en-IN" className={`${inter.variable} ${manrope.variable} h-full antialiased`}>
+      <body className="min-h-screen flex flex-col bg-background text-foreground">{children}</body>
+    </html>
+  );
+}

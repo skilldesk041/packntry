@@ -1,0 +1,104 @@
+/* ==========================================================================
+ * Packntry Global Design Tokens (Authoritative Source)
+ * Approved brand palette, 4px spacing scale, WCAG AA semantic variants.
+ * ========================================================================== */
+
+:root {
+  /* Approved Brand & Surface Colors */
+  --brand-primary: #14532d;
+  --brand-primary-hover: #166534;
+  --brand-primary-foreground: #ffffff;
+  --brand-secondary: #0f172a;
+  --brand-secondary-foreground: #ffffff;
+  --brand-accent: #d97706;
+
+  --background: #f8faf7;
+  --surface: #ffffff;
+  --muted-surface: #f1f5f9;
+  --foreground: #0f172a;
+  --muted-foreground: #64748b;
+  --border: #e2e8f0;
+  --selected-row: #f0fdf4;
+  --overlay-bg: rgb(15 23 42 / 0.5);
+
+  /* Semantic Status Colors */
+  --success: #16a34a;
+  --warning: #d97706;
+  --danger: #dc2626;
+  --info: #2563eb;
+
+  /* WCAG AA Status Badge Combinations */
+  --status-success-bg: #dcfce7;
+  --status-success-fg: #15803d;
+  --status-warning-bg: #fef3c7;
+  --status-warning-fg: #92400e;
+  --status-danger-bg: #fee2e2;
+  --status-danger-fg: #b91c1c;
+  --status-info-bg: #dbeafe;
+  --status-info-fg: #1d4ed8;
+  --status-neutral-bg: #f1f5f9;
+  --status-neutral-fg: #334155;
+
+  /* Navigation States */
+  --nav-active-bg: #dcfce7;
+  --nav-active-fg: #14532d;
+
+  /* Spacing Scale (4px base unit) */
+  --space-1: 0.25rem; /* 4px */
+  --space-2: 0.5rem; /* 8px */
+  --space-3: 0.75rem; /* 12px */
+  --space-4: 1rem; /* 16px */
+  --space-5: 1.25rem; /* 20px */
+  --space-6: 1.5rem; /* 24px */
+  --space-8: 2rem; /* 32px */
+  --space-10: 2.5rem; /* 40px */
+  --space-12: 3rem; /* 48px */
+  --space-16: 4rem; /* 64px */
+  --space-20: 5rem; /* 80px */
+  --space-24: 6rem; /* 96px */
+
+  /* Component Dimensions */
+  --sidebar-width: 16rem; /* 256px */
+  --sidebar-collapsed-width: 4.5rem; /* 72px */
+  --header-height: 4rem; /* 64px */
+  --public-max-width: 80rem; /* 1280px */
+  --btn-height-sm: 2.25rem; /* 36px */
+  --btn-height-md: 2.5rem; /* 40px */
+  --btn-height-lg: 3rem; /* 48px */
+  --input-height-md: 2.5rem; /* 40px */
+  --input-height-lg: 3rem; /* 48px */
+
+  /* Border Radius */
+  --radius-sm: 0.25rem; /* 4px */
+  --radius-md: 0.5rem; /* 8px */
+  --radius-lg: 0.75rem; /* 12px */
+  --radius-xl: 1rem; /* 16px */
+
+  /* Restrained Shadows */
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.05);
+  --shadow-md: 0 4px 6px -1px rgb(15 23 42 / 0.08), 0 2px 4px -2px rgb(15 23 42 / 0.05);
+
+  /* Animation Durations & Easing */
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
+  --duration-slow: 250ms;
+  --ease-standard: cubic-bezier(0.4, 0, 0.2, 1);
+
+  /* Z-index Layers */
+  --z-base: 0;
+  --z-sticky: 20;
+  --z-dropdown: 30;
+  --z-modal: 40;
+  --z-toast: 50;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
