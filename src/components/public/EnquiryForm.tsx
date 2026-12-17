@@ -12,6 +12,9 @@ interface EnquiryFormProps {
   title: string;
   description: string;
   defaultProductSlug?: string;
+  defaultEstimatedQuantity?: string;
+  defaultQuantityUnit?: string;
+  defaultSubject?: string;
   showBusinessFields?: boolean;
 }
 
@@ -20,6 +23,9 @@ export function EnquiryForm({
   title,
   description,
   defaultProductSlug,
+  defaultEstimatedQuantity = "",
+  defaultQuantityUnit = "",
+  defaultSubject = "",
   showBusinessFields = false,
 }: EnquiryFormProps) {
   const [enquiryType, setEnquiryType] = useState(defaultType);
@@ -30,10 +36,10 @@ export function EnquiryForm({
   const [businessType, setBusinessType] = useState("");
   const [city, setCity] = useState("");
   const [state, setState] = useState("");
-  const [estimatedQuantity, setEstimatedQuantity] = useState("");
-  const [quantityUnit, setQuantityUnit] = useState("");
+  const [estimatedQuantity, setEstimatedQuantity] = useState(defaultEstimatedQuantity);
+  const [quantityUnit, setQuantityUnit] = useState(defaultQuantityUnit);
   const [preferredContactMethod, setPreferredContactMethod] = useState("email");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(defaultSubject);
   const [message, setMessage] = useState("");
   const idempotencyKeyRef = useRef<string | null>(null);
   const [submitting, setSubmitting] = useState(false);

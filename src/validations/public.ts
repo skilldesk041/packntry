@@ -40,9 +40,21 @@ export const distributorApplicationSchema = z.object({
 
 export type DistributorApplicationInput = z.infer<typeof distributorApplicationSchema>;
 
+export const PRODUCT_SORT_OPTIONS = [
+  "recommended",
+  "newest",
+  "name_asc",
+  "name_desc",
+  "price_asc",
+  "price_desc",
+] as const;
+export type ProductSortOption = (typeof PRODUCT_SORT_OPTIONS)[number];
+
 export const productCatalogueQuerySchema = z.object({
   category: z.string().trim().max(100).optional(),
   search: z.string().trim().max(100).optional(),
+  material: z.string().trim().max(100).optional(),
+  sort: z.enum(PRODUCT_SORT_OPTIONS).default("recommended"),
   page: z.coerce.number().int().min(1).max(1000).default(1),
   pageSize: z.coerce.number().int().min(1).max(24).default(12),
 });

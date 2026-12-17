@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, eq, ilike, ne, or } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, ne, or } from "drizzle-orm";
 import { cache } from "react";
 import { getServerEnv } from "@/config/env";
 import { getDb } from "@/server/db/client";
@@ -12,6 +12,7 @@ import {
   type ProductImageMeta,
   type ProductSpecificationItem,
 } from "@/server/db/schema";
+import type { ProductSortOption } from "@/validations/public";
 
 export interface PublicCategorySummary {
   id: string;
@@ -28,6 +29,9 @@ export interface PublicProductSummary {
   categorySlug: string;
   categoryName: string;
   images: ProductImageMeta[];
+  variants: string[];
+  materialInfo: string | null;
+  packagingInfo: string | null;
   publicPriceInr: string | null;
 }
 
@@ -81,6 +85,8 @@ export const getPublishedCategories = cache(async (): Promise<PublicCategorySumm
 export async function getPublishedProducts(params?: {
   categorySlug?: string;
   search?: string;
+  material?: string;
+  sort?: ProductSortOption;
   page?: number;
   pageSize?: number;
 }): Promise<{ items: PublicProductSummary[]; hasNextPage: boolean }> {
@@ -102,14 +108,37 @@ export async function getPublishedProducts(params?: {
     if (params?.categorySlug) {
       conditions.push(eq(publicCategories.slug, params.categorySlug));
     }
+    if (params?.material) {
+      conditions.push(ilike(publicProducts.materialInfo, `%${params.material}%`));
+    }
     if (params?.search) {
       const pattern = `%${params.search}%`;
       const searchCond = or(
         ilike(publicProducts.name, pattern),
-        ilike(publicProducts.shortDescription, pattern)
+        ilike(publicProducts.shortDescription, pattern),
+        ilike(publicProducts.description, pattern),
+        ilike(publicProducts.materialInfo, pattern)
       );
       if (searchCond) conditions.push(searchCond);
     }
+
+    const orderClauses = (() => {
+      switch (params?.sort) {
+        case "newest":
+          return [desc(publicProducts.createdAt), asc(publicProducts.name)];
+        case "name_asc":
+          return [asc(publicProducts.name)];
+        case "name_desc":
+          return [desc(publicProducts.name)];
+        case "price_asc":
+          return [asc(publicProducts.publicPriceInr), asc(publicProducts.displayOrder)];
+        case "price_desc":
+          return [desc(publicProducts.publicPriceInr), asc(publicProducts.displayOrder)];
+        case "recommended":
+        default:
+          return [asc(publicProducts.displayOrder), asc(publicProducts.name)];
+      }
+    })();
 
     const rows = await db
       .select({
@@ -120,12 +149,15 @@ export async function getPublishedProducts(params?: {
         categorySlug: publicCategories.slug,
         categoryName: publicCategories.name,
         images: publicProducts.images,
+        variants: publicProducts.variants,
+        materialInfo: publicProducts.materialInfo,
+        packagingInfo: publicProducts.packagingInfo,
         publicPriceInr: publicProducts.publicPriceInr,
       })
       .from(publicProducts)
       .innerJoin(publicCategories, eq(publicProducts.categoryId, publicCategories.id))
       .where(and(...conditions))
-      .orderBy(asc(publicProducts.displayOrder), asc(publicProducts.name))
+      .orderBy(...orderClauses)
       .limit(pageSize + 1)
       .offset(offset);
 
@@ -196,6 +228,9 @@ export async function getRelatedPublishedProducts(
         categorySlug: publicCategories.slug,
         categoryName: publicCategories.name,
         images: publicProducts.images,
+        variants: publicProducts.variants,
+        materialInfo: publicProducts.materialInfo,
+        packagingInfo: publicProducts.packagingInfo,
         publicPriceInr: publicProducts.publicPriceInr,
       })
       .from(publicProducts)
@@ -208,8 +243,8 @@ export async function getRelatedPublishedProducts(
           ne(publicProducts.id, excludeProductId)
         )
       )
-      .orderBy(asc(publicProducts.displayOrder))
-      .limit(3);
+      .orderBy(asc(publicProducts.displayOrder), asc(publicProducts.name))
+      .limit(6);
   } catch {
     return [];
   }
@@ -256,3 +291,50 @@ export const getPublishedSiteSettings = cache(
     }
   }
 );
+
+export interface PublicLandingData {
+  categories: PublicCategorySummary[];
+  featuredProducts: PublicProductSummary[];
+  homeCms: PublicCmsPageData | null;
+  contactSettings: Record<string, unknown> | null;
+  landingSettings: Record<string, unknown> | null;
+}
+
+export const getPublicLandingData = cache(async (): Promise<PublicLandingData> => {
+  if (!isDatabaseConfigured()) {
+    return {
+      categories: [],
+      featuredProducts: [],
+      homeCms: null,
+      contactSettings: null,
+      landingSettings: null,
+    };
+  }
+
+  const [categories, homeCms, contactSettings, landingSettings] = await Promise.all([
+    getPublishedCategories(),
+    getPublishedCmsPage("home"),
+    getPublishedSiteSettings("company_contact"),
+    getPublishedSiteSettings("landing_config"),
+  ]);
+
+  let featuredProducts: PublicProductSummary[] = [];
+  const featuredSlugsRaw = landingSettings?.featuredProductSlugs;
+  if (Array.isArray(featuredSlugsRaw) && featuredSlugsRaw.length > 0) {
+    const allowedSlugs = featuredSlugsRaw.filter(
+      (s): s is string => typeof s === "string" && s.length > 0
+    );
+    if (allowedSlugs.length > 0) {
+      const { items } = await getPublishedProducts({ page: 1, pageSize: 12 });
+      featuredProducts = items.filter((item) => allowedSlugs.includes(item.slug)).slice(0, 6);
+    }
+  }
+
+  return {
+    categories,
+    featuredProducts,
+    homeCms,
+    contactSettings,
+    landingSettings,
+  };
+});

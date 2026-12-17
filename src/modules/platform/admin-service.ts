@@ -856,4 +856,5 @@ export async function upsertPlatformSettings(
     outcome: "success",
   });
   revalidatePath("/contact");
+  revalidatePath("/");
 }

@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest";
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 import {
+  getPublicLandingData,
   getPublishedCategories,
   getPublishedCmsPage,
   getPublishedProductBySlug,
@@ -48,9 +49,21 @@ describe("Phase 05 Public Website Validation, SEO & Graceful Empty State", () =>
     expect(valid.success).toBe(true);
   });
 
-  it("bounds product catalogue pagination pageSize to max 24", () => {
+  it("bounds product catalogue pagination pageSize to max 24 and validates sort", () => {
     const clamped = productCatalogueQuerySchema.safeParse({ page: 1, pageSize: 500 });
     expect(clamped.success).toBe(false);
+
+    const validSort = productCatalogueQuerySchema.safeParse({
+      category: "paper-cups",
+      material: "Food-grade Paper",
+      sort: "price_asc",
+      page: 2,
+      pageSize: 12,
+    });
+    expect(validSort.success).toBe(true);
+
+    const badSort = productCatalogueQuerySchema.safeParse({ sort: "fake_popularity" });
+    expect(badSort.success).toBe(false);
   });
 
   it("returns genuine empty states when DATABASE_URL is not configured", async () => {
@@ -62,6 +75,13 @@ describe("Phase 05 Public Website Validation, SEO & Graceful Empty State", () =>
       expect(await getPublishedProducts()).toEqual({ items: [], hasNextPage: false });
       expect(await getPublishedProductBySlug("nonexistent")).toBeNull();
       expect(await getPublishedCmsPage("about")).toBeNull();
+      expect(await getPublicLandingData()).toEqual({
+        categories: [],
+        featuredProducts: [],
+        homeCms: null,
+        contactSettings: null,
+        landingSettings: null,
+      });
     } finally {
       if (prev === undefined) delete process.env.DATABASE_URL;
       else process.env.DATABASE_URL = prev;
