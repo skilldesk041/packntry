@@ -34,17 +34,33 @@ function getMetricsStore() {
   return globalForDb.__packntryDbMetrics;
 }
 
+function normalizePostgresSslUrl(connectionString: string, sslDisabled: boolean): string {
+  if (sslDisabled) return connectionString;
+  try {
+    const parsed = new URL(connectionString);
+    const sslMode = parsed.searchParams.get("sslmode");
+    const hasCompat = parsed.searchParams.has("uselibpqcompat");
+    if (!hasCompat && (sslMode === "require" || sslMode === "prefer" || sslMode === "verify-ca")) {
+      parsed.searchParams.set("sslmode", "verify-full");
+      return parsed.toString();
+    }
+  } catch {
+    // leave malformed or non-standard URLs untouched for pg to report
+  }
+  return connectionString;
+}
+
 export function buildPoolConfig(connectionString: string): PoolConfig {
   const env = getServerEnv();
-  const ssl =
-    env.DB_SSL_MODE === "disable"
-      ? false
-      : {
-          rejectUnauthorized: env.DB_SSL_MODE === "verify-full",
-        };
+  const sslDisabled = env.DB_SSL_MODE === "disable";
+  const ssl = sslDisabled
+    ? false
+    : {
+        rejectUnauthorized: env.DB_SSL_MODE === "verify-full",
+      };
 
   return {
-    connectionString,
+    connectionString: normalizePostgresSslUrl(connectionString, sslDisabled),
     max: env.DB_POOL_MAX,
     idleTimeoutMillis: env.DB_IDLE_TIMEOUT_MS,
     connectionTimeoutMillis: env.DB_CONNECTION_TIMEOUT_MS,
