@@ -1,4 +1,4 @@
-import { and, eq } from "drizzle-orm";
+import { eq } from "drizzle-orm";
 import { generateNextEmployeeCode } from "@/modules/manufacturing/factory-service";
 import { recordSecurityEvent } from "@/server/auth/audit";
 import { ROLE_CODES } from "@/server/auth/constants";

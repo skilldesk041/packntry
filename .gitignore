@@ -37,8 +37,9 @@ yarn-error.log*
 .env.production
 .env.*.local
 
-# local database dumps & temp files
+# local database dumps & temp files (keep Drizzle migrations tracked)
 *.sql
+!drizzle/*.sql
 *.dump
 /tmp
 

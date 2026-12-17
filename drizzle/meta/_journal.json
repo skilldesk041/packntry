@@ -50,6 +50,13 @@
       "when": 1797489242397,
       "tag": "0006_closed_luckman",
       "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797494529776,
+      "tag": "0007_elite_magneto",
+      "breakpoints": true
     }
   ]
 }

@@ -2,6 +2,14 @@ import { NextResponse } from "next/server";
 import type { ZodType } from "zod";
 import { toSafeErrorResponse, ValidationError } from "@/server/errors";
 
+export function handleFactoryApiError(error: unknown) {
+  const safe = toSafeErrorResponse(error);
+  return NextResponse.json(safe.body, {
+    status: safe.statusCode,
+    headers: { "Cache-Control": "no-store" },
+  });
+}
+
 export async function handleFactoryMutation<T>(
   request: Request,
   schema: ZodType<T>,

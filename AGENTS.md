@@ -34,3 +34,4 @@ Before making any code or documentation changes, every AI coding agent MUST read
 - Enforce strict separation between Manufacturing/Commerce and Mera Vyapar SaaS data.
 - Never fabricate business data, API responses, or test results.
 - Generate `docs/phase-reports/PHASE_XX_REPORT.md` using the 19-section template and stop for owner approval.
+- Before pushing any Packntry code to GitHub, the coding agent must execute the complete mandatory pre-push quality gate against the exact outgoing code. All required formatting, lint, type checking, database migration, automated testing, security and production build checks must pass. If any mandatory check fails, is blocked or is not executed, the agent must not push. Fix the root cause, rerun the complete verification and proceed only after genuine success. Never bypass Git hooks or weaken CI requirements.

@@ -10,6 +10,14 @@ import { NumberInput } from "@/components/forms/NumberInput";
 import { Button } from "@/components/ui/Button";
 import { ConfirmationDialog } from "@/components/ui/Dialog";
 import { DropdownMenu } from "@/components/ui/DropdownMenu";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+} from "@/components/ui/navigation-menu";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
 afterEach(() => {
@@ -17,6 +25,29 @@ afterEach(() => {
 });
 
 describe("Phase 04 Reusable UI Component System", () => {
+  it("opens the navigation menu and renders its links", () => {
+    render(
+      <NavigationMenu>
+        <NavigationMenuList>
+          <NavigationMenuItem>
+            <NavigationMenuTrigger>Products</NavigationMenuTrigger>
+            <NavigationMenuContent>
+              <NavigationMenuLink href="/products">All products</NavigationMenuLink>
+            </NavigationMenuContent>
+          </NavigationMenuItem>
+        </NavigationMenuList>
+      </NavigationMenu>
+    );
+
+    const trigger = screen.getByRole("button", { name: "Products" });
+    expect(trigger).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("link", { name: "All products" })).not.toBeInTheDocument();
+
+    fireEvent.click(trigger);
+    expect(trigger).toHaveAttribute("aria-expanded", "true");
+    expect(screen.getByRole("link", { name: "All products" })).toHaveAttribute("href", "/products");
+  });
+
   it("renders Button variants, disabled state, and loading state", () => {
     const onClick = vi.fn();
     render(

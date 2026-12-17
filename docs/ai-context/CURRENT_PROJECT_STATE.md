@@ -1,9 +1,7 @@
 # Current Project State
 
 - **Last Updated:** 2026-12-17
-- **Active Phase:** Phase 08 — Product & Master Management (Code, Routes, APIs, Exact Math & Unit Tests Complete; Live DB Execution Blocked on Local PostgreSQL)
-- **Completed Across Phases 01–08:**
-  - **Phase 01 (Approved):** Next.js 16.5.2, TypeScript strict, Tailwind CSS 4, security headers, logging, error boundaries, CI.
-  - **Phase 02 (Owner Approved; Live DB Pending):** Drizzle ORM + `pg` pool, schemas, `0000` & `0001` migrations.
-  - **Phase 03–07 (Code & Unit Tests Complete):** Better Auth, RBAC, `0002`–`0005` migrations, Design System, 13 Public routes, 20 Super Admin routes, 10 Factory Portal routes.
-  - **Phase 08 (Code, Routes & APIs Complete):** `0006` migration (8 Product Master tables), exact `BigInt` decimal math (`product-math.ts`), `product-service.ts` (confidential cost protection, concurrency-safe SKU, circular category check, price history, safe CSV import/export), `/api/factory/products/*`, reusable `ProductSelector`, and all `/factory/products/*` pages.
+- **Active Phase:** Phase 09 — Customer & CRM Management (Code, Schema, APIs, UI, Unit Tests & Neon `0007` Migration Complete)
+- **Completed Across Phases 01–09:**
+  - **Phases 01–08:** Foundation, Drizzle `0000`–`0006` migrations (applied to Neon PostgreSQL), Better Auth + Firebase session bridge, Design System, Public Website + Landing & Product Page Redesigns, Super Admin Portal, Factory Portal, and Product Master.
+  - **Phase 09 (Customer & CRM Management):** `0007_elite_magneto.sql` (10 CRM/Customer tables applied to Neon), `crm-math.ts`, `crm-service.ts`, `/api/factory/customers/*`, `/api/factory/crm/*`, `CustomerSelector`, `CrmPipelineBoard`, and `/factory/customers/*` + `/factory/crm/*` routes.

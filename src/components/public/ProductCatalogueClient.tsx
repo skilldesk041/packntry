@@ -13,7 +13,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useRef, useState, useSyncExternalStore } from "react";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { Breadcrumbs } from "@/components/navigation/Navigation";
 import { Button } from "@/components/ui/Button";
@@ -44,6 +44,28 @@ interface ProductCatalogueClientProps {
   selectedSort: ProductSortOption;
 }
 
+function subscribeCatalogueView(callback: () => void) {
+  window.addEventListener("storage", callback);
+  window.addEventListener("packntry_catalogue_view_change", callback);
+  return () => {
+    window.removeEventListener("storage", callback);
+    window.removeEventListener("packntry_catalogue_view_change", callback);
+  };
+}
+
+function getCatalogueViewSnapshot(): "grid" | "list" {
+  try {
+    const saved = window.localStorage.getItem("packntry_catalogue_view");
+    return saved === "list" ? "list" : "grid";
+  } catch {
+    return "grid";
+  }
+}
+
+function getCatalogueViewServerSnapshot(): "grid" | "list" {
+  return "grid";
+}
+
 export function ProductCatalogueClient({
   categories,
   items,
@@ -56,25 +78,18 @@ export function ProductCatalogueClient({
 }: ProductCatalogueClientProps) {
   const router = useRouter();
   const [searchInput, setSearchInput] = useState(selectedSearch);
-  const [viewMode, setViewMode] = useState<"grid" | "list">("grid");
+  const viewMode = useSyncExternalStore(
+    subscribeCatalogueView,
+    getCatalogueViewSnapshot,
+    getCatalogueViewServerSnapshot
+  );
   const [mobileFiltersOpen, setMobileFiltersOpen] = useState(false);
   const debounceRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    try {
-      const saved = window.localStorage.getItem("packntry_catalogue_view");
-      if (saved === "list" || saved === "grid") {
-        setViewMode(saved);
-      }
-    } catch {
-      // ignore storage errors
-    }
-  }, []);
-
   function updateViewMode(next: "grid" | "list") {
-    setViewMode(next);
     try {
       window.localStorage.setItem("packntry_catalogue_view", next);
+      window.dispatchEvent(new Event("packntry_catalogue_view_change"));
     } catch {
       // ignore
     }

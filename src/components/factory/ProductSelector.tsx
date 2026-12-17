@@ -35,7 +35,6 @@ export function ProductSelector({
   useEffect(() => {
     const trimmed = query.trim();
     if (trimmed.length < 2) {
-      setItems([]);
       return;
     }
 
@@ -69,7 +68,13 @@ export function ProductSelector({
     <div className="relative">
       <SearchInput
         value={query}
-        onChange={(e) => setQuery(e.target.value)}
+        onChange={(e) => {
+          const next = e.target.value;
+          setQuery(next);
+          if (next.trim().length < 2) {
+            setItems([]);
+          }
+        }}
         onClear={() => {
           setQuery("");
           setItems([]);

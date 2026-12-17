@@ -1,0 +1,10 @@
+#!/bin/sh
+set -e
+
+if [ -n "$(git status --porcelain)" ]; then
+  echo "ERROR: [pre-push] Working tree is not clean. Commit or stash changes before pushing so the exact outgoing commit is verified."
+  exit 1
+fi
+
+echo "==> [pre-push] Running Packntry mandatory quality gate..."
+npm run quality:prepush

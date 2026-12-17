@@ -20,16 +20,18 @@ Create a centralized, reusable, accessible (WCAG 2.2 AA target), responsive, and
   - `feedback/`: `InlineAlert`, `Spinner`, `Skeleton`, `EmptyState`, `ErrorState`
   - `data-display/`: `DataTable`, `Pagination`, `DetailSection`, `KeyValueList`, `Avatar`
   - `navigation/`: `Breadcrumbs`, `Tabs`, `BackButton`
+  - Added `ui/navigation-menu.tsx`, an accessible navigation menu primitive set using the existing React and Tailwind stack without adding a dependency.
   - `layout/`: `PublicLayout`, `PortalLayout`, `AppSidebar`, `AppHeader`
 - Refactored `AuthForm.tsx` and `ProtectedPortalShell.tsx` to use the shared Phase 04 components.
 - Added development-only showcase at `/dev/showcase` (returns `404` in production).
-- Added 8 Vitest DOM component tests (`tests/unit/components/ui-components.test.tsx`) and updated `vitest.config.mts` to include `.tsx` test files.
+- Added Vitest DOM component tests (`tests/unit/components/ui-components.test.tsx`) and updated `vitest.config.mts` to include `.tsx` test files. The suite now has 9 tests.
 - Created `DESIGN_SYSTEM.md`, `UI_ARCHITECTURE.md`, `COMPONENT_GUIDELINES.md`, `ACCESSIBILITY.md`, and updated AI context & roadmap docs.
 
 ## 4. Files Created
 
 - Utilities & Config: `src/lib/utils.ts`, `src/config/navigation.ts`
 - Components: `src/components/ui/{Button,Card,StatusBadge,Dialog,DropdownMenu}.tsx`, `src/components/forms/{FormField,Input,NumberInput}.tsx`, `src/components/feedback/Feedback.tsx`, `src/components/data-display/{DataTable,Pagination,DetailView}.tsx`, `src/components/navigation/Navigation.tsx`, `src/components/layout/{AppSidebar,AppHeader,PortalLayout,PublicLayout}.tsx`
+- Navigation menu: `src/components/ui/navigation-menu.tsx`
 - Dev Showcase: `src/app/dev/showcase/{page,ShowcaseClient}.tsx`
 - Tests & Docs: `tests/unit/components/ui-components.test.tsx`, `docs/architecture/{DESIGN_SYSTEM,UI_ARCHITECTURE,COMPONENT_GUIDELINES,ACCESSIBILITY}.md`, `docs/phase-reports/PHASE_04_REPORT.md`
 
@@ -64,7 +66,7 @@ Create a centralized, reusable, accessible (WCAG 2.2 AA target), responsive, and
 
 ## 11. Tests Executed
 
-- `tests/unit/components/ui-components.test.tsx` (8 DOM/a11y tests) — **PASS**
+- `tests/unit/components/ui-components.test.tsx` (9 DOM/a11y tests, including the navigation menu) — **PASS**
 - `tests/unit/auth-security.test.ts` (6 tests) — **PASS**
 - `tests/unit/db-config-and-schema.test.ts` (5 tests) — **PASS**
 - `tests/unit/config.test.ts` (4 tests) — **PASS**
@@ -77,6 +79,8 @@ Create a centralized, reusable, accessible (WCAG 2.2 AA target), responsive, and
 ## 12. Actual Test Results
 
 - Vitest (`npx vitest run tests/unit tests/integration/routes-and-health.test.ts`): **PASS** — 6 test files, 27/27 tests passed in `10.14s` (exit code `0`).
+- Focused component suite (`vitest run tests/unit/components/ui-components.test.tsx`): **PASS** — 1 test file, 9/9 tests passed.
+- Targeted ESLint and TypeScript checks for the new component and tests: **PASS** (exit code `0`).
 - Live `next start`: **PASS** (`/` `200`, `/dev/showcase` `404`).
 - `npm run test:db`: **BLOCKED**.
 

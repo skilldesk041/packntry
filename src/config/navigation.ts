@@ -91,6 +91,18 @@ export const PORTAL_NAVIGATION: Record<PortalId, NavGroupConfig[]> = {
           href: "/factory/products",
           iconName: "package",
         },
+        {
+          id: "factory-customers",
+          label: "Customers",
+          href: "/factory/customers",
+          iconName: "users",
+        },
+        {
+          id: "factory-crm",
+          label: "CRM & Leads",
+          href: "/factory/crm",
+          iconName: "layers",
+        },
       ],
     },
     {

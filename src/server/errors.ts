@@ -8,6 +8,7 @@ export type ErrorCode =
   | "UNAUTHORIZED"
   | "FORBIDDEN"
   | "NOT_FOUND"
+  | "CONFLICT"
   | "UNAVAILABLE"
   | "INTERNAL_ERROR";
 
@@ -54,6 +55,18 @@ export class ValidationError extends AppError {
       cause,
     });
     this.name = "ValidationError";
+  }
+}
+
+export class ConflictError extends AppError {
+  constructor(message: string, cause?: unknown) {
+    super(message, {
+      code: "CONFLICT",
+      statusCode: 409,
+      exposeMessage: true,
+      cause,
+    });
+    this.name = "ConflictError";
   }
 }
 
