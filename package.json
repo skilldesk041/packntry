@@ -22,8 +22,11 @@
     "db:restore:test": "node scripts/db/restore-test.mjs"
   },
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.1192.0",
+    "@aws-sdk/s3-request-presigner": "^3.1192.0",
     "better-auth": "^1.7.30",
     "clsx": "^2.1.1",
+    "dotenv": "^18.0.10",
     "drizzle-orm": "^0.45.4",
     "firebase": "^13.5.1",
     "framer-motion": "^15.0.3",
