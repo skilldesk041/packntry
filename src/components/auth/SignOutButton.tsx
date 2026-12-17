@@ -1,8 +1,10 @@
 "use client";
 
+import { signOut } from "firebase/auth";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { authClient } from "@/lib/auth-client";
+import { getFirebaseAuth } from "@/lib/firebase";
 
 export function SignOutButton({ redirectTo = "/" }: { redirectTo?: string }) {
   const router = useRouter();
@@ -12,7 +14,14 @@ export function SignOutButton({ redirectTo = "/" }: { redirectTo?: string }) {
     if (loading) return;
     setLoading(true);
     try {
-      await authClient.signOut();
+      await Promise.allSettled([
+        authClient.signOut(),
+        fetch("/api/auth/firebase-session", { method: "DELETE" }),
+        (() => {
+          const fbAuth = getFirebaseAuth();
+          return fbAuth ? signOut(fbAuth) : Promise.resolve();
+        })(),
+      ]);
       router.push(redirectTo);
       router.refresh();
     } finally {

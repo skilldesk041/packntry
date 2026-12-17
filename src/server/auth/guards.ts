@@ -4,6 +4,7 @@ import { headers } from "next/headers";
 import { cache } from "react";
 import { getAuth } from "@/server/auth/better-auth";
 import { PERMISSION_CODES, ROLE_CODES, type PermissionCode } from "@/server/auth/constants";
+import { getFirebaseSessionFromHeaders } from "@/server/auth/firebase-session";
 import { getDb } from "@/server/db/client";
 import {
   organizationMemberships,
@@ -33,14 +34,14 @@ export interface AuthenticatedContext {
  */
 export const getSession = cache(async (): Promise<AuthenticatedContext | null> => {
   try {
-    const auth = getAuth();
     const requestHeaders = await headers();
+    const auth = getAuth();
     const result = await auth.api.getSession({
       headers: requestHeaders,
     });
 
     if (!result?.session || !result?.user) {
-      return null;
+      return await getFirebaseSessionFromHeaders(requestHeaders);
     }
 
     const db = getDb();

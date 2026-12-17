@@ -87,6 +87,19 @@ export function AuthForm({
           }
 
           const cred = await signInWithEmailAndPassword(fbAuth, email.trim(), password);
+          const idToken = await cred.user.getIdToken();
+          const sessionRes = await fetch("/api/auth/firebase-session", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ idToken }),
+          });
+          if (!sessionRes.ok) {
+            const errPayload = (await sessionRes.json().catch(() => ({}))) as {
+              error?: { message?: string };
+            };
+            setErrorMessage(errPayload.error?.message || "Unable to establish server session.");
+            return;
+          }
           setInfoMessage(`Signed in as ${cred.user.email}. Redirecting...`);
           router.push(redirectTo);
           router.refresh();
