@@ -1,14 +1,17 @@
 "use client";
 
+import { BarChart3, Factory, LayoutGrid, LogIn, Mail, Package, User } from "lucide-react";
+import Image from "next/image";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { usePathname, useRouter } from "next/navigation";
 import { useState, type FormEvent } from "react";
 import { InlineAlert } from "@/components/feedback/Feedback";
 import { FormField } from "@/components/forms/FormField";
 import { Input, PasswordInput } from "@/components/forms/Input";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent } from "@/components/ui/Card";
+import { APP_IDENTITY } from "@/config/app";
 import { authClient } from "@/lib/auth-client";
+import { cn } from "@/lib/utils";
 
 export interface AuthFormProps {
   mode: "login" | "register";
@@ -23,6 +26,12 @@ export interface AuthFormProps {
   showForgotPassword?: boolean;
 }
 
+const PORTAL_SWITCHER = [
+  { href: "/customer/login", label: "Customer Login", icon: User },
+  { href: "/factory/login", label: "Factory Login", icon: Factory },
+  { href: "/saas/login", label: "SaaS Login", icon: LayoutGrid },
+] as const;
+
 export function AuthForm({
   mode,
   portalTitle,
@@ -33,12 +42,15 @@ export function AuthForm({
   showForgotPassword = true,
 }: AuthFormProps) {
   const router = useRouter();
+  const pathname = usePathname();
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+
+  const showPortalSwitcher = mode === "login" && redirectTo !== "/su";
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -85,14 +97,123 @@ export function AuthForm({
   }
 
   return (
-    <main className="min-h-screen flex items-center justify-center bg-background px-4 py-12">
-      <Card className="w-full max-w-md">
-        <CardContent className="p-8">
-          <span className="inline-flex items-center rounded-md border border-border bg-background px-2.5 py-1 text-xs font-medium text-muted-foreground">
-            {portalBadge}
-          </span>
-          <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground">{portalTitle}</h1>
-          <p className="mt-1 text-sm text-muted-foreground">{subtitle}</p>
+    <main className="min-h-screen grid grid-cols-1 bg-background lg:grid-cols-12">
+      {/* Left Brand & Platform Showcase Panel */}
+      <section className="relative hidden flex-col justify-between overflow-hidden bg-brand-deep text-white lg:col-span-6 lg:flex">
+        <div className="relative z-10 p-10 xl:p-14">
+          <Link href="/" className="inline-flex items-center gap-3">
+            <span className="inline-flex h-10 w-10 items-center justify-center rounded-[var(--radius-md)] bg-white text-base font-bold text-brand-deep">
+              P
+            </span>
+            <span className="flex flex-col leading-tight">
+              <span className="font-heading text-xl font-bold tracking-tight">
+                {APP_IDENTITY.name}
+              </span>
+              <span className="text-xs text-emerald-200/85">Packaging &amp; Business Platform</span>
+            </span>
+          </Link>
+
+          <h2 className="mt-10 max-w-md text-3xl font-bold leading-tight tracking-tight xl:text-4xl">
+            Your Packaging &amp; Business Platform
+          </h2>
+          <p className="mt-4 max-w-md text-sm leading-relaxed text-emerald-100/85 xl:text-base">
+            Access your Packntry account to manage enquiries, orders, manufacturing and business
+            operations.
+          </p>
+
+          <ul className="mt-8 space-y-5">
+            <li className="flex items-start gap-3.5">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-primary/80 text-emerald-200">
+                <Package className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">Product Enquiries &amp; Quotes</p>
+                <p className="text-xs text-emerald-100/80">
+                  Request quotes and track your enquiries
+                </p>
+              </div>
+            </li>
+            <li className="flex items-start gap-3.5">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-primary/80 text-emerald-200">
+                <Factory className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">Manufacturing &amp; Operations</p>
+                <p className="text-xs text-emerald-100/80">For factory and production teams</p>
+              </div>
+            </li>
+            <li className="flex items-start gap-3.5">
+              <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-brand-primary/80 text-emerald-200">
+                <BarChart3 className="h-5 w-5" aria-hidden="true" />
+              </span>
+              <div>
+                <p className="text-sm font-semibold text-white">Business Management</p>
+                <p className="text-xs text-emerald-100/80">Power your business with Mera Vyapar</p>
+              </div>
+            </li>
+          </ul>
+        </div>
+
+        <div className="relative mt-auto h-56 w-full xl:h-64">
+          <Image
+            src="/images/landing/hero-packaging.jpg"
+            alt="Packntry disposable paper cups and packaging products"
+            fill
+            priority
+            sizes="50vw"
+            className="object-cover object-center opacity-90"
+          />
+          <div className="absolute inset-0 bg-gradient-to-b from-brand-deep via-brand-deep/20 to-transparent" />
+        </div>
+      </section>
+
+      {/* Right Authentication Card */}
+      <section className="flex items-center justify-center px-4 py-10 sm:px-8 lg:col-span-6">
+        <div className="w-full max-w-[460px] rounded-[var(--radius-xl)] border border-border bg-surface p-6 shadow-md sm:p-8">
+          <div className="text-center">
+            <Link
+              href="/"
+              className="inline-flex items-center gap-2 font-heading text-lg font-bold text-brand-primary"
+            >
+              <span className="inline-flex h-8 w-8 items-center justify-center rounded-[var(--radius-md)] bg-brand-primary text-xs font-bold text-white">
+                P
+              </span>
+              <span>{APP_IDENTITY.name}</span>
+            </Link>
+            <h1 className="mt-4 text-2xl font-bold tracking-tight text-foreground">
+              {mode === "login" ? "Welcome Back" : portalTitle}
+            </h1>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {mode === "login" ? subtitle : `${portalBadge} — ${subtitle}`}
+            </p>
+          </div>
+
+          {showPortalSwitcher && (
+            <nav
+              aria-label="Portal login switcher"
+              className="mt-6 grid grid-cols-3 gap-1 rounded-[var(--radius-md)] border border-border bg-background p-1"
+            >
+              {PORTAL_SWITCHER.map((item) => {
+                const Icon = item.icon;
+                const active = pathname === item.href;
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={cn(
+                      "inline-flex items-center justify-center gap-1.5 rounded-[var(--radius-sm)] px-2 py-2 text-xs font-semibold transition-colors",
+                      active
+                        ? "bg-brand-primary text-white shadow-sm"
+                        : "text-muted-foreground hover:text-foreground"
+                    )}
+                  >
+                    <Icon className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                    <span className="truncate">{item.label}</span>
+                  </Link>
+                );
+              })}
+            </nav>
+          )}
 
           {errorMessage && (
             <InlineAlert variant="error" className="mt-4">
@@ -116,6 +237,7 @@ export function AuthForm({
                     type="text"
                     required
                     autoComplete="name"
+                    placeholder="Enter your full name"
                     value={name}
                     onChange={(e) => setName(e.target.value)}
                   />
@@ -125,15 +247,23 @@ export function AuthForm({
 
             <FormField label="Email Address" required>
               {(fieldProps) => (
-                <Input
-                  {...fieldProps}
-                  name="email"
-                  type="email"
-                  required
-                  autoComplete="email"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+                <div className="relative">
+                  <Mail
+                    className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground"
+                    aria-hidden="true"
+                  />
+                  <Input
+                    {...fieldProps}
+                    name="email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    placeholder="Enter your email address"
+                    className="pl-9"
+                    value={email}
+                    onChange={(e) => setEmail(e.target.value)}
+                  />
+                </div>
               )}
             </FormField>
 
@@ -147,6 +277,7 @@ export function AuthForm({
                     minLength={10}
                     maxLength={128}
                     autoComplete={mode === "register" ? "new-password" : "current-password"}
+                    placeholder="Enter your password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
@@ -158,34 +289,38 @@ export function AuthForm({
                     href="/auth/forgot-password"
                     className="text-xs font-medium text-brand-primary hover:underline"
                   >
-                    Forgot password?
+                    Forgot Password?
                   </Link>
                 </div>
               )}
             </div>
 
-            <Button type="submit" loading={submitting} fullWidth>
-              {mode === "register" ? "Create Account" : "Sign In"}
+            <Button type="submit" loading={submitting} fullWidth size="lg" className="gap-2">
+              <LogIn className="h-4 w-4" aria-hidden="true" />
+              <span>{mode === "register" ? "Create Account" : "Sign In"}</span>
             </Button>
           </form>
 
           <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
             {alternateLink ? (
-              <Link
-                href={alternateLink.href}
-                className="font-medium text-brand-primary hover:underline"
-              >
-                {alternateLink.label}
-              </Link>
+              <span>
+                {mode === "login" ? "Don't have an account? " : "Already registered? "}
+                <Link
+                  href={alternateLink.href}
+                  className="font-semibold text-brand-primary hover:underline"
+                >
+                  {alternateLink.label}
+                </Link>
+              </span>
             ) : (
-              <span>Restricted access</span>
+              <span>Restricted portal access</span>
             )}
-            <Link href="/" className="hover:underline">
+            <Link href="/" className="hover:text-foreground hover:underline">
               Public Website
             </Link>
           </div>
-        </CardContent>
-      </Card>
+        </div>
+      </section>
     </main>
   );
 }

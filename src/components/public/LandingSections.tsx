@@ -253,16 +253,13 @@ export function HeroSection({
             <div className="relative aspect-[16/10] w-full">
               <Image
                 src="/images/landing/hero-packaging.jpg"
-                alt="Illustrative showcase of disposable paper cups, food boxes, bowls, and kraft packaging products"
+                alt="Disposable paper cups, food boxes, bowls, and kraft packaging products"
                 fill
                 priority
                 sizes="(max-width: 1024px) 100vw, 600px"
                 className="object-cover"
               />
             </div>
-            <p className="border-t border-emerald-900/80 bg-brand-deep/90 px-4 py-2 text-[11px] text-emerald-200/80">
-              Illustrative product range showcase: paper cups, food containers, and kraft packaging.
-            </p>
           </div>
         </div>
       </div>
@@ -494,15 +491,12 @@ export function ManufacturingShowcaseSection({ videoUrl }: { videoUrl: string | 
             <div className="relative aspect-[16/10] w-full">
               <Image
                 src="/images/landing/manufacturing-process.jpg"
-                alt="Illustrative paper packaging manufacturing line visualization"
+                alt="Paper packaging manufacturing line and roll conversion"
                 fill
                 sizes="(max-width: 1024px) 100vw, 600px"
                 className="object-cover"
               />
             </div>
-            <p className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-              Illustrative manufacturing concept showing paperboard roll conversion and forming.
-            </p>
           </div>
         </RevealOnScroll>
 
@@ -730,15 +724,12 @@ export function MeraVyaparShowcaseSection({ demoUrl }: { demoUrl: string | null 
             <div className="relative aspect-[16/10] w-full">
               <Image
                 src="/images/landing/mera-vyapar-showcase.jpg"
-                alt="Illustrative Mera Vyapar desktop and mobile business billing interface preview"
+                alt="Mera Vyapar desktop and mobile business billing interface preview"
                 fill
                 sizes="(max-width: 1024px) 100vw, 600px"
                 className="object-cover"
               />
             </div>
-            <p className="border-t border-border px-4 py-2 text-[11px] text-muted-foreground">
-              Illustrative Mera Vyapar software workspace preview (independent SaaS division).
-            </p>
           </div>
         </RevealOnScroll>
 
