@@ -127,6 +127,12 @@ export const PORTAL_NAVIGATION: Record<PortalId, NavGroupConfig[]> = {
           href: "/factory/warehouse",
           iconName: "package",
         },
+        {
+          id: "factory-logistics",
+          label: "Shipping & Logistics",
+          href: "/factory/logistics",
+          iconName: "package",
+        },
       ],
     },
     {
