@@ -548,3 +548,5 @@ export type {
 };
 export * from "@/server/db/schema/manufacturing/warehouse";
 export * from "@/server/db/schema/manufacturing/logistics";
+export * from "@/server/db/schema/manufacturing/finance";
+export * from "@/server/db/schema/manufacturing/operations";

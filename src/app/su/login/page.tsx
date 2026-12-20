@@ -12,8 +12,9 @@ export default function SuperAdminLoginPage() {
       mode="login"
       portalBadge="Super Admin Portal"
       portalTitle="Packntry Platform Administration"
-      subtitle="Restricted administrator access. TOTP MFA is required."
+      subtitle="Sign in with your admin ID, password, secret PIN, and authenticator."
       redirectTo="/su"
+      showForgotPassword={false}
     />
   );
 }

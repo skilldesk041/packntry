@@ -133,6 +133,12 @@ export const PORTAL_NAVIGATION: Record<PortalId, NavGroupConfig[]> = {
           href: "/factory/logistics",
           iconName: "package",
         },
+        {
+          id: "factory-accounts",
+          label: "Accounts & Finance",
+          href: "/factory/accounts",
+          iconName: "credit-card",
+        },
       ],
     },
     {

@@ -19,6 +19,7 @@ import {
 import { AuthenticationError, AuthorizationError } from "@/server/errors";
 
 export interface AuthenticatedContext {
+  provider: "better-auth" | "firebase";
   sessionId: string;
   userId: string;
   email: string;
@@ -63,6 +64,7 @@ export const getSession = cache(async (): Promise<AuthenticatedContext | null> =
     }
 
     return {
+      provider: "better-auth",
       sessionId: result.session.id,
       userId: dbUser.id,
       email: dbUser.email,
@@ -203,7 +205,7 @@ export async function requirePlatformAdministrator(): Promise<AuthenticatedConte
 
 export async function requireSuperAdminWithMfa(): Promise<AuthenticatedContext> {
   const user = await requirePlatformAdministrator();
-  if (!user.twoFactorEnabled) {
+  if (user.provider !== "better-auth" || !user.twoFactorEnabled) {
     throw new AuthorizationError("Multi-factor authentication (TOTP) is required for Super Admin.");
   }
   const perms = await getUserPlatformPermissions(user.userId);
