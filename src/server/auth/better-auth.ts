@@ -2,13 +2,29 @@ import "server-only";
 import crypto from "node:crypto";
 import { drizzleAdapter } from "@better-auth/drizzle-adapter";
 import { betterAuth } from "better-auth";
+import { APIError, createAuthMiddleware } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { twoFactor } from "better-auth/plugins";
+import { and, eq } from "drizzle-orm";
 import { getPublicAppUrl } from "@/config/app";
 import { getServerEnv, requireAuthSecret } from "@/config/env";
 import { getDb } from "@/server/db/client";
-import { accounts, sessions, twoFactors, users, verifications } from "@/server/db/schema";
+import {
+  accounts,
+  roles,
+  sessions,
+  twoFactors,
+  userPlatformRoles,
+  users,
+  verifications,
+} from "@/server/db/schema";
 import { recordSecurityEvent } from "@/server/auth/audit";
+import {
+  ADMIN_PIN_HEADER,
+  getAdminLoginConfig,
+  matchesAdminSecret,
+} from "@/server/auth/admin-login";
+import { ROLE_CODES } from "@/server/auth/constants";
 import { sendTransactionalAuthEmail } from "@/server/auth/email";
 
 function createBetterAuthInstance() {
@@ -21,6 +37,53 @@ function createBetterAuthInstance() {
     appName: env.NEXT_PUBLIC_APP_NAME,
     baseURL,
     secret,
+    hooks: {
+      before: createAuthMiddleware(async (ctx) => {
+        if (ctx.path !== "/sign-in/email") return;
+
+        const adminEmail = process.env.SUPER_ADMIN_EMAIL?.trim().toLowerCase();
+        const email: unknown = ctx.body?.email;
+        if (!adminEmail || typeof email !== "string" || email.trim().toLowerCase() !== adminEmail) {
+          return;
+        }
+
+        const config = getAdminLoginConfig();
+        const pin = ctx.headers?.get(ADMIN_PIN_HEADER);
+        const password: unknown = ctx.body?.password;
+        if (
+          !config ||
+          typeof password !== "string" ||
+          !pin ||
+          !matchesAdminSecret(pin, config.pin) ||
+          !matchesAdminSecret(password, config.password)
+        ) {
+          throw new APIError("UNAUTHORIZED", { message: "Use the Super Admin sign-in page." });
+        }
+
+        const [admin] = await db
+          .select({ id: users.id })
+          .from(users)
+          .innerJoin(twoFactors, eq(twoFactors.userId, users.id))
+          .innerJoin(userPlatformRoles, eq(userPlatformRoles.userId, users.id))
+          .innerJoin(roles, eq(roles.id, userPlatformRoles.roleId))
+          .where(
+            and(
+              eq(users.emailNormalized, config.email),
+              eq(users.status, "active"),
+              eq(users.emailVerified, true),
+              eq(users.twoFactorEnabled, true),
+              eq(twoFactors.verified, true),
+              eq(roles.code, ROLE_CODES.SUPER_ADMIN)
+            )
+          )
+          .limit(1);
+        if (!admin) {
+          throw new APIError("FORBIDDEN", {
+            message: "An active Super Admin account with authenticator enrollment is required.",
+          });
+        }
+      }),
+    },
     trustedOrigins: [baseURL],
     database: drizzleAdapter(db, {
       provider: "pg",
@@ -33,9 +96,11 @@ function createBetterAuthInstance() {
       },
     }),
     user: {
-      modelName: "users",
       fields: {
         name: "displayName",
+      },
+      additionalFields: {
+        emailNormalized: { type: "string", input: false, returned: false },
       },
     },
     session: {
@@ -61,6 +126,12 @@ function createBetterAuthInstance() {
     emailVerification: {
       sendOnSignUp: true,
       autoSignInAfterVerification: false,
+      afterEmailVerification: async (user) => {
+        await db
+          .update(users)
+          .set({ status: "active", updatedAt: new Date() })
+          .where(and(eq(users.id, user.id), eq(users.status, "pending")));
+      },
       sendVerificationEmail: async ({ user }) => {
         await sendTransactionalAuthEmail({
           to: user.email,
@@ -89,9 +160,8 @@ function createBetterAuthInstance() {
               data: {
                 ...user,
                 email: user.email.trim(),
+                name: user.name?.trim() || normalizedEmail,
                 emailNormalized: normalizedEmail,
-                displayName: user.name?.trim() || normalizedEmail,
-                status: "pending",
               },
             };
           },

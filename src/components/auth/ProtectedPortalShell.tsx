@@ -43,7 +43,7 @@ async function ProtectedPortalContent({
   }
 
   if (session.status !== "active" || !session.emailVerified) {
-    redirect("/auth/verify-email");
+    redirect(`/auth/verify-email?next=${encodeURIComponent(portalRoute)}`);
   }
 
   if (requireMfa) {

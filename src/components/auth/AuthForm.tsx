@@ -1,20 +1,26 @@
 "use client";
 
 import {
+  GoogleAuthProvider,
   createUserWithEmailAndPassword,
+  getRedirectResult,
   sendEmailVerification,
   signInWithEmailAndPassword,
+  signInWithPopup,
+  signInWithRedirect,
   updateProfile,
+  type User as FirebaseUser,
 } from "firebase/auth";
 import { BarChart3, Factory, LayoutGrid, LogIn, Mail, Package, User } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { InlineAlert } from "@/components/feedback/Feedback";
 import { FormField } from "@/components/forms/FormField";
 import { Input, PasswordInput } from "@/components/forms/Input";
 import { Button } from "@/components/ui/Button";
+import { Dialog } from "@/components/ui/Dialog";
 import { APP_IDENTITY } from "@/config/app";
 import { authClient } from "@/lib/auth-client";
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
@@ -56,8 +62,150 @@ export function AuthForm({
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
   const [infoMessage, setInfoMessage] = useState<string | null>(null);
+  const [pinOpen, setPinOpen] = useState(false);
+  const [pin, setPin] = useState("");
+  const [pinError, setPinError] = useState<string | null>(null);
+  const closePin = useCallback(() => {
+    setPinOpen(false);
+    setPin("");
+    setPinError(null);
+  }, []);
 
-  const showPortalSwitcher = mode === "login" && redirectTo !== "/su";
+  const isAdmin = redirectTo === "/su";
+  const showPortalSwitcher = mode === "login" && !isAdmin;
+  const isGooglePortal = redirectTo === "/customer" || redirectTo === "/factory";
+
+  const establishFirebaseSession = useCallback(
+    async (fbUser: FirebaseUser) => {
+      const idToken = await fbUser.getIdToken(true);
+      const sessionRes = await fetch("/api/auth/firebase-session", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ idToken }),
+      });
+      if (!sessionRes.ok) {
+        const errPayload = (await sessionRes.json().catch(() => ({}))) as {
+          error?: { message?: string };
+        };
+        setErrorMessage(errPayload.error?.message || "Unable to establish server session.");
+        return false;
+      }
+
+      if (!fbUser.emailVerified) {
+        setInfoMessage("Verification required. Redirecting to email verification...");
+        router.push(`/auth/verify-email?next=${encodeURIComponent(redirectTo)}`);
+        router.refresh();
+        return true;
+      }
+
+      setInfoMessage(`Signed in as ${fbUser.email}. Redirecting...`);
+      router.push(redirectTo);
+      router.refresh();
+      return true;
+    },
+    [redirectTo, router]
+  );
+
+  useEffect(() => {
+    if (!isGooglePortal || !isFirebaseConfigured()) return;
+    const fbAuth = getFirebaseAuth();
+    if (!fbAuth) return;
+
+    void getRedirectResult(fbAuth)
+      .then(async (result) => {
+        if (result?.user) {
+          setSubmitting(true);
+          await establishFirebaseSession(result.user);
+          setSubmitting(false);
+        }
+      })
+      .catch((err: unknown) => {
+        const message = err instanceof Error ? err.message : "Google sign-in failed.";
+        setErrorMessage(message);
+      });
+  }, [establishFirebaseSession, isGooglePortal]);
+
+  async function handleGoogleSignIn() {
+    if (submitting) return;
+    const fbAuth = getFirebaseAuth();
+    if (!fbAuth) {
+      setErrorMessage("Firebase authentication is not configured.");
+      return;
+    }
+
+    setSubmitting(true);
+    setErrorMessage(null);
+    setInfoMessage(null);
+
+    try {
+      const provider = new GoogleAuthProvider();
+      provider.setCustomParameters({ prompt: "select_account" });
+      const cred = await signInWithPopup(fbAuth, provider);
+      await establishFirebaseSession(cred.user);
+    } catch (err) {
+      const code =
+        err && typeof err === "object" && "code" in err
+          ? String((err as { code: unknown }).code)
+          : "";
+      if (code === "auth/popup-blocked") {
+        const provider = new GoogleAuthProvider();
+        provider.setCustomParameters({ prompt: "select_account" });
+        await signInWithRedirect(fbAuth, provider);
+        return;
+      }
+      if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
+        setErrorMessage("Google sign-in popup was closed before completing.");
+      } else if (code === "auth/operation-not-allowed") {
+        setErrorMessage("Google sign-in is not enabled in Firebase Console yet.");
+      } else if (code === "auth/unauthorized-domain") {
+        setErrorMessage("This domain is not authorized in Firebase Console.");
+      } else {
+        setErrorMessage(err instanceof Error ? err.message : "Unable to sign in with Google.");
+      }
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function submitAdminLogin(secretPin?: string) {
+    const response = await fetch("/api/auth/admin-login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ id: email.trim(), password, pin: secretPin }),
+    });
+    const result = (await response.json()) as {
+      message?: string;
+      pinRequired?: boolean;
+      twoFactorRedirect?: boolean;
+    };
+    if (!response.ok) {
+      throw new Error(result.message || "Unable to sign in.");
+    }
+    if (result.pinRequired && secretPin === undefined) {
+      setPinOpen(true);
+      return;
+    }
+    if (!result.twoFactorRedirect) {
+      throw new Error("Authenticator enrollment is required for Super Admin access.");
+    }
+    setPassword("");
+    closePin();
+    router.push("/auth/mfa");
+  }
+
+  async function handlePinSubmit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (submitting) return;
+    setSubmitting(true);
+    setPinError(null);
+    try {
+      await submitAdminLogin(pin);
+    } catch (error) {
+      setPinError(error instanceof Error ? error.message : "Unable to verify secret PIN.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -68,8 +216,13 @@ export function AuthForm({
     setInfoMessage(null);
 
     try {
+      if (isAdmin) {
+        await submitAdminLogin();
+        return;
+      }
       const useFirebasePortal =
-        (redirectTo === "/customer" || redirectTo === "/saas") && isFirebaseConfigured();
+        (redirectTo === "/customer" || redirectTo === "/factory" || redirectTo === "/saas") &&
+        isFirebaseConfigured();
 
       if (useFirebasePortal) {
         const fbAuth = getFirebaseAuth();
@@ -79,31 +232,47 @@ export function AuthForm({
             if (name.trim()) {
               await updateProfile(cred.user, { displayName: name.trim() });
             }
-            await sendEmailVerification(cred.user).catch(() => undefined);
-            setInfoMessage(
-              `Account created for ${cred.user.email}. Verification email sent via Firebase Auth.`
-            );
+            try {
+              await sendEmailVerification(cred.user, {
+                url: `${window.location.origin}/auth/verify-email?next=${encodeURIComponent(redirectTo)}`,
+              });
+              try {
+                window.localStorage.setItem(
+                  `packntry_verify_resend_${cred.user.uid}`,
+                  String(Date.now())
+                );
+              } catch {
+                // ignore storage errors
+              }
+            } catch (verifyErr) {
+              setErrorMessage(
+                verifyErr instanceof Error
+                  ? `Account created, but verification email failed: ${verifyErr.message}`
+                  : "Account created, but verification email could not be sent."
+              );
+            }
+            await establishFirebaseSession(cred.user);
             return;
           }
 
-          const cred = await signInWithEmailAndPassword(fbAuth, email.trim(), password);
-          const idToken = await cred.user.getIdToken();
-          const sessionRes = await fetch("/api/auth/firebase-session", {
-            method: "POST",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify({ idToken }),
-          });
-          if (!sessionRes.ok) {
-            const errPayload = (await sessionRes.json().catch(() => ({}))) as {
-              error?: { message?: string };
-            };
-            setErrorMessage(errPayload.error?.message || "Unable to establish server session.");
+          try {
+            const cred = await signInWithEmailAndPassword(fbAuth, email.trim(), password);
+            await establishFirebaseSession(cred.user);
             return;
+          } catch (fbErr) {
+            const fbCode =
+              fbErr && typeof fbErr === "object" && "code" in fbErr
+                ? String((fbErr as { code: unknown }).code)
+                : "";
+            const canFallbackToBetterAuth =
+              redirectTo === "/factory" &&
+              (fbCode === "auth/invalid-credential" ||
+                fbCode === "auth/user-not-found" ||
+                fbCode === "auth/wrong-password");
+            if (!canFallbackToBetterAuth) {
+              throw fbErr;
+            }
           }
-          setInfoMessage(`Signed in as ${cred.user.email}. Redirecting...`);
-          router.push(redirectTo);
-          router.refresh();
-          return;
         }
       }
 
@@ -132,10 +301,15 @@ export function AuthForm({
         setErrorMessage("Invalid email or password, or account requires verification.");
         return;
       }
+      if ("twoFactorRedirect" in res.data && res.data.twoFactorRedirect) return;
 
       router.push(redirectTo);
       router.refresh();
     } catch (err) {
+      if (isAdmin) {
+        setErrorMessage(err instanceof Error ? err.message : "Unable to sign in.");
+        return;
+      }
       const code =
         err && typeof err === "object" && "code" in err
           ? String((err as { code: unknown }).code)
@@ -309,7 +483,7 @@ export function AuthForm({
               </FormField>
             )}
 
-            <FormField label="Email Address" required>
+            <FormField label={isAdmin ? "Admin ID" : "Email Address"} required>
               {(fieldProps) => (
                 <div className="relative">
                   <Mail
@@ -318,11 +492,11 @@ export function AuthForm({
                   />
                   <Input
                     {...fieldProps}
-                    name="email"
-                    type="email"
+                    name={isAdmin ? "username" : "email"}
+                    type={isAdmin ? "text" : "email"}
                     required
-                    autoComplete="email"
-                    placeholder="Enter your email address"
+                    autoComplete={isAdmin ? "username" : "email"}
+                    placeholder={isAdmin ? "Enter your admin ID" : "Enter your email address"}
                     className="pl-9"
                     value={email}
                     onChange={(e) => setEmail(e.target.value)}
@@ -363,7 +537,78 @@ export function AuthForm({
               <LogIn className="h-4 w-4" aria-hidden="true" />
               <span>{mode === "register" ? "Create Account" : "Sign In"}</span>
             </Button>
+
+            {isGooglePortal && isFirebaseConfigured() && (
+              <>
+                <div className="relative flex items-center py-1">
+                  <div className="flex-grow border-t border-border" />
+                  <span className="mx-3 shrink text-xs uppercase tracking-wider text-muted-foreground">
+                    or
+                  </span>
+                  <div className="flex-grow border-t border-border" />
+                </div>
+
+                <Button
+                  type="button"
+                  variant="outline"
+                  fullWidth
+                  size="lg"
+                  disabled={submitting}
+                  onClick={handleGoogleSignIn}
+                  className="gap-2.5"
+                >
+                  <svg className="h-4 w-4" viewBox="0 0 24 24" aria-hidden="true">
+                    <path
+                      fill="#4285F4"
+                      d="M23.745 12.27c0-.7-.06-1.4-.19-2.07H12v4.51h6.6c-.29 1.52-1.14 2.82-2.4 3.68v3.05h3.88c2.27-2.09 3.665-5.17 3.665-9.17Z"
+                    />
+                    <path
+                      fill="#34A853"
+                      d="M12 24c3.24 0 5.95-1.08 7.93-2.91l-3.88-3.05c-1.08.72-2.45 1.16-4.05 1.16-3.12 0-5.77-2.11-6.72-4.96H1.29v3.14C3.26 21.3 7.31 24 12 24Z"
+                    />
+                    <path
+                      fill="#FBBC05"
+                      d="M5.28 14.24c-.24-.72-.38-1.49-.38-2.24s.14-1.52.38-2.24V6.62H1.29C.47 8.24 0 10.06 0 12s.47 3.76 1.29 5.38l3.99-3.14Z"
+                    />
+                    <path
+                      fill="#EA4335"
+                      d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+                    />
+                  </svg>
+                  <span>Continue with Google</span>
+                </Button>
+              </>
+            )}
           </form>
+
+          {isAdmin && (
+            <Dialog
+              open={pinOpen}
+              onClose={closePin}
+              title="Enter Secret PIN"
+              description="Verify your secret PIN to continue to your authenticator."
+              size="sm"
+            >
+              <form onSubmit={handlePinSubmit} className="space-y-4">
+                {pinError && <InlineAlert variant="error">{pinError}</InlineAlert>}
+                <FormField label="Secret PIN" required>
+                  {(fieldProps) => (
+                    <PasswordInput
+                      {...fieldProps}
+                      required
+                      maxLength={128}
+                      autoComplete="off"
+                      value={pin}
+                      onChange={(event) => setPin(event.target.value)}
+                    />
+                  )}
+                </FormField>
+                <Button type="submit" loading={submitting} fullWidth>
+                  Verify PIN
+                </Button>
+              </form>
+            </Dialog>
+          )}
 
           <div className="mt-6 flex items-center justify-between border-t border-border pt-4 text-xs text-muted-foreground">
             {alternateLink ? (

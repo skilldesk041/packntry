@@ -72,6 +72,7 @@ describe("Phase 07 Factory Portal Validation, Hierarchy & Permissions", () => {
       "/factory/manufacturing",
       "/factory/warehouse",
       "/factory/logistics",
+      "/factory/accounts",
       "/factory/activity",
       "/factory/settings",
       "/factory/profile",

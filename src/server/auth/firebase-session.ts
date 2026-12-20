@@ -1,6 +1,6 @@
 import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
-import { and, eq, gt } from "drizzle-orm";
+import { and, eq, gt, sql } from "drizzle-orm";
 import { getServerEnv, requireAuthSecret } from "@/config/env";
 import type { AuthenticatedContext } from "@/server/auth/guards";
 import { getDb } from "@/server/db/client";
@@ -193,14 +193,14 @@ export async function getFirebaseSessionFromHeaders(
       })
       .from(sessions)
       .innerJoin(users, eq(sessions.userId, users.id))
-      .where(and(eq(sessions.token, token), gt(sessions.expiresAt, new Date())))
+      .where(and(eq(sessions.token, token), gt(sessions.expiresAt, sql`now()`)))
       .limit(1);
 
     if (!row || row.status === "suspended" || row.status === "deactivated") {
       return null;
     }
 
-    return row;
+    return { ...row, provider: "firebase" };
   } catch {
     return null;
   }

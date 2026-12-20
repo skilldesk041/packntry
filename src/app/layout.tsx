@@ -22,6 +22,9 @@ export const metadata: Metadata = {
     template: `%s | ${APP_IDENTITY.name}`,
   },
   description: APP_IDENTITY.description,
+  verification: {
+    google: "ZIZF8DHa6f8B7MdWnHlDuqt87KaKwymg3zP2ibvG7DU",
+  },
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
