@@ -150,7 +150,55 @@ function printQualityReport(failed, errorMessage) {
 async function main() {
   let failed = false;
   let errorMessage = "";
+  const stepName = mode === "step" ? (process.argv[3] || "").toLowerCase() : null;
   try {
+    if (stepName) {
+      switch (stepName) {
+        case "deps":
+          checkRuntimeAndLockfile();
+          break;
+        case "env":
+          runCheck("Environment Validation", "npx vitest run tests/unit/config.test.ts");
+          break;
+        case "secrets":
+          runCheck("Security Checks", "npm run quality:secrets");
+          break;
+        case "schema":
+          runCheck("Database Schema", "npm run db:check");
+          break;
+        case "typecheck":
+          runCheck("TypeScript", "npm run typecheck");
+          break;
+        case "lint":
+          runCheck("ESLint", "npm run lint");
+          break;
+        case "format":
+          runCheck("Formatting", "npm run format:check");
+          break;
+        case "unit":
+          runCheck(
+            "Unit Tests",
+            "npx vitest run tests/unit tests/integration/routes-and-health.test.ts"
+          );
+          break;
+        case "db":
+          runCheck("Test DB Migrations", "npm run db:migrate", {
+            DATABASE_MIGRATION_URL: process.env.TEST_DATABASE_URL,
+          });
+          runCheck("Integration Tests", "npm run test:db");
+          break;
+        case "build":
+          runCheck("Production Build", "npm run build", { NODE_ENV: "production" });
+          break;
+        case "smoke":
+          await runSmokeTest();
+          break;
+        default:
+          throw new Error(`Unknown quality gate step: ${stepName}`);
+      }
+      return;
+    }
+
     checkRuntimeAndLockfile();
     runCheck("Environment Validation", "npx vitest run tests/unit/config.test.ts");
     runCheck("Security Checks", "npm run quality:secrets");

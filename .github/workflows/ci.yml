@@ -44,8 +44,42 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run Packntry Unified Quality Gate (CI)
+      - name: Dependency & Lockfile Validation
+        run: node scripts/quality/gate.mjs step deps
+
+      - name: Environment Validation
+        run: node scripts/quality/gate.mjs step env
+
+      - name: Security & Conflict Scan
+        run: node scripts/quality/gate.mjs step secrets
+
+      - name: Database Schema Check
+        run: node scripts/quality/gate.mjs step schema
+
+      - name: TypeScript Typecheck
+        run: node scripts/quality/gate.mjs step typecheck
+
+      - name: ESLint (--max-warnings=0)
+        run: node scripts/quality/gate.mjs step lint
+
+      - name: Prettier Formatting Check
+        run: node scripts/quality/gate.mjs step format
+
+      - name: Unit & Route Integration Tests
+        run: node scripts/quality/gate.mjs step unit
+
+      - name: Test DB Migrations & PostgreSQL Integration Tests
         env:
           TEST_DATABASE_URL: postgresql://packntry_ci:packntry_ci_password@localhost:5432/packntry_test
           BETTER_AUTH_SECRET: ci-only-ephemeral-secret-at-least-32-chars-long
-        run: npm run quality:ci
+        run: node scripts/quality/gate.mjs step db
+
+      - name: Production Build
+        env:
+          BETTER_AUTH_SECRET: ci-only-ephemeral-secret-at-least-32-chars-long
+        run: node scripts/quality/gate.mjs step build
+
+      - name: Production Smoke Tests
+        env:
+          BETTER_AUTH_SECRET: ci-only-ephemeral-secret-at-least-32-chars-long
+        run: node scripts/quality/gate.mjs step smoke
