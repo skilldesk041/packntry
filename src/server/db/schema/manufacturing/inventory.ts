@@ -4,6 +4,8 @@ import {
   check,
   date,
   index,
+  integer,
+  jsonb,
   numeric,
   text,
   timestamp,
@@ -148,6 +150,17 @@ export const warehouses = manufacturingSchema.table(
     name: text("name").notNull(),
     warehouseType: text("warehouse_type").$type<WarehouseType>().notNull(),
     address: text("address"),
+    contactName: text("contact_name"),
+    contactPhone: text("contact_phone"),
+    contactEmail: text("contact_email"),
+    managerEmployeeId: uuid("manager_employee_id"),
+    operatingHours: text("operating_hours"),
+    storageCapacity: numeric("storage_capacity", { precision: 18, scale: 4 }),
+    capacityUnit: text("capacity_unit"),
+    supportedInventoryTypes: jsonb("supported_inventory_types")
+      .$type<string[]>()
+      .notNull()
+      .default([]),
     isDefault: boolean("is_default").notNull().default(false),
     status: text("status").$type<WarehouseStatus>().notNull().default("active"),
     createdBy: uuid("created_by").references(() => users.id, {
@@ -173,12 +186,22 @@ export const storageLocations = manufacturingSchema.table(
     warehouseId: uuid("warehouse_id")
       .notNull()
       .references(() => warehouses.id, { onDelete: "cascade", onUpdate: "cascade" }),
+    parentLocationId: uuid("parent_location_id"),
+    locationType: text("location_type").notNull().default("bin"),
     code: text("code").notNull(),
     name: text("name").notNull(),
+    barcode: text("barcode"),
     zone: text("zone"),
     rack: text("rack"),
     shelf: text("shelf"),
     bin: text("bin"),
+    storageCapacity: numeric("storage_capacity", { precision: 18, scale: 4 }),
+    currentOccupancy: numeric("current_occupancy", { precision: 18, scale: 4 })
+      .notNull()
+      .default("0"),
+    supportedCategoryIds: jsonb("supported_category_ids").$type<string[]>().notNull().default([]),
+    storageRestrictions: text("storage_restrictions"),
+    pickingPriority: integer("picking_priority").notNull().default(100),
     isQuarantine: boolean("is_quarantine").notNull().default(false),
     isDamagedZone: boolean("is_damaged_zone").notNull().default(false),
     status: text("status").$type<WarehouseStatus>().notNull().default("active"),
@@ -186,6 +209,10 @@ export const storageLocations = manufacturingSchema.table(
   },
   (table) => [
     uniqueIndex("uq_manufacturing_storage_locations_wh_code").on(table.warehouseId, table.code),
+    index("idx_manufacturing_storage_locations_wh_parent").on(
+      table.warehouseId,
+      table.parentLocationId
+    ),
   ]
 );
 

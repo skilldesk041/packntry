@@ -546,3 +546,4 @@ export type {
   QualityInspectionStatus,
   ManufacturingWastageType,
 };
+export * from "@/server/db/schema/manufacturing/warehouse";
