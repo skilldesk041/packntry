@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, type ReactNode } from "react";
-import { MOTION_DURATIONS, MOTION_EASING, type RevealVariant } from "@/lib/motion";
+import { motion, useReducedMotion, useScroll, useSpring } from "framer-motion";
+import type { ReactNode } from "react";
+import { MOTION_DURATIONS, type RevealVariant } from "@/lib/motion";
 import { cn } from "@/lib/utils";
 
 interface RevealOnScrollProps {
@@ -11,11 +12,14 @@ interface RevealOnScrollProps {
   className?: string;
 }
 
-const HIDDEN_TRANSFORM: Record<RevealVariant, string> = {
-  "fade-in": "translate3d(0, 0, 0)",
-  "fade-up": "translate3d(0, 16px, 0)",
-  "slide-in": "translate3d(-16px, 0, 0)",
-  "scale-in": "scale(0.98)",
+const INITIAL_STATE: Record<
+  RevealVariant,
+  { opacity: number; x?: number; y?: number; scale?: number }
+> = {
+  "fade-in": { opacity: 0 },
+  "fade-up": { opacity: 0, y: 24 },
+  "slide-in": { opacity: 0, x: -24 },
+  "scale-in": { opacity: 0, scale: 0.96 },
 };
 
 export function RevealOnScroll({
@@ -24,51 +28,46 @@ export function RevealOnScroll({
   delayMs = 0,
   className,
 }: RevealOnScrollProps) {
-  const ref = useRef<HTMLDivElement>(null);
+  const prefersReduced = useReducedMotion();
 
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof window === "undefined") return;
-
-    const prefersReduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-    if (prefersReduced || !("IntersectionObserver" in window)) {
-      return;
-    }
-
-    const rect = el.getBoundingClientRect();
-    if (rect.top < window.innerHeight * 0.95) {
-      return;
-    }
-
-    el.style.opacity = "0";
-    el.style.transform = HIDDEN_TRANSFORM[variant];
-    el.style.transitionProperty = "opacity, transform";
-    el.style.transitionDuration = `${MOTION_DURATIONS.revealMs}ms`;
-    el.style.transitionTimingFunction = MOTION_EASING;
-    el.style.transitionDelay = `${delayMs}ms`;
-
-    const observer = new IntersectionObserver(
-      (entries) => {
-        for (const entry of entries) {
-          if (entry.isIntersecting) {
-            el.style.opacity = "1";
-            el.style.transform = "translate3d(0, 0, 0) scale(1)";
-            observer.disconnect();
-            break;
-          }
-        }
-      },
-      { threshold: 0.08, rootMargin: "0px 0px -32px 0px" }
-    );
-
-    observer.observe(el);
-    return () => observer.disconnect();
-  }, [delayMs, variant]);
+  if (prefersReduced) {
+    return <div className={cn(className)}>{children}</div>;
+  }
 
   return (
-    <div ref={ref} className={cn(className)}>
+    <motion.div
+      initial={INITIAL_STATE[variant]}
+      whileInView={{ opacity: 1, x: 0, y: 0, scale: 1 }}
+      viewport={{ once: true, amount: 0.12 }}
+      transition={{
+        duration: MOTION_DURATIONS.revealMs / 1000,
+        delay: delayMs / 1000,
+        ease: [0.22, 1, 0.36, 1],
+      }}
+      className={cn("will-change-transform", className)}
+    >
       {children}
-    </div>
+    </motion.div>
+  );
+}
+
+export function ScrollProgressBar() {
+  const prefersReduced = useReducedMotion();
+  const { scrollYProgress } = useScroll();
+  const scaleX = useSpring(scrollYProgress, {
+    stiffness: 160,
+    damping: 26,
+    restDelta: 0.001,
+  });
+
+  if (prefersReduced) return null;
+
+  return (
+    <motion.div
+      aria-hidden="true"
+      style={{ scaleX }}
+      className="fixed top-0 left-0 right-0 z-50 h-0.5 origin-left bg-brand-primary"
+    />
   );
 }
 

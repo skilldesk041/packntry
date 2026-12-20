@@ -1,8 +1,28 @@
-import { Mail, MapPin, Phone } from "lucide-react";
+import {
+  Briefcase,
+  Building2,
+  Compass,
+  Factory,
+  FileText,
+  Home,
+  Info,
+  Laptop,
+  Lock,
+  Mail,
+  MapPin,
+  MessageSquare,
+  Package,
+  Phone,
+  ShieldCheck,
+  Tags,
+  Users,
+} from "lucide-react";
 import Link from "next/link";
 import { Suspense, type ReactNode } from "react";
 import { CopyrightYear } from "@/components/layout/CopyrightYear";
 import { PublicHeader } from "@/components/layout/PublicHeader";
+import { ScrollProgressBar } from "@/components/motion/MotionPrimitives";
+import { FloatingNavbar } from "@/components/ui/floating-navbar";
 import { APP_IDENTITY } from "@/config/app";
 import type { PublicCategorySummary } from "@/modules/commerce/public-catalogue";
 
@@ -22,12 +42,13 @@ export function PublicLayout({
 
   return (
     <div className="min-h-screen flex flex-col bg-background text-foreground">
+      <ScrollProgressBar />
       <Suspense fallback={<div className="h-16 border-b border-border bg-surface" />}>
         <PublicHeader categories={categories} />
       </Suspense>
       <main className="flex-1">{children}</main>
       <footer className="bg-brand-deep text-white">
-        <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-16">
+        <div className="mx-auto max-w-[var(--public-max-width)] px-4 pt-14 pb-24 sm:px-6 md:py-16">
           <div className="grid grid-cols-2 gap-8 sm:gap-10 lg:grid-cols-5">
             <div className="col-span-2 lg:col-span-1">
               <Link
@@ -46,46 +67,84 @@ export function PublicLayout({
             </div>
 
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-200">
-                Quick Links
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-200">
+                <Compass className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                <span>Quick Links</span>
               </h2>
               <ul className="mt-4 space-y-2.5 text-sm text-emerald-100/80">
                 <li>
-                  <Link href="/" className="transition-colors hover:text-white">
-                    Home
+                  <Link
+                    href="/"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Home className="h-3.5 w-3.5 shrink-0 text-emerald-300/80" aria-hidden="true" />
+                    <span>Home</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/about" className="transition-colors hover:text-white">
-                    About Us
+                  <Link
+                    href="/about"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Info className="h-3.5 w-3.5 shrink-0 text-emerald-300/80" aria-hidden="true" />
+                    <span>About Us</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/products" className="transition-colors hover:text-white">
-                    Products
+                  <Link
+                    href="/products"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Package
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Products</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/manufacturing" className="transition-colors hover:text-white">
-                    Manufacturing
+                  <Link
+                    href="/manufacturing"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Factory
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Manufacturing</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/business" className="transition-colors hover:text-white">
-                    Wholesale
+                  <Link
+                    href="/business"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Building2
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Wholesale</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/contact" className="transition-colors hover:text-white">
-                    Contact
+                  <Link
+                    href="/contact"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <MessageSquare
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Contact</span>
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-200">
-                Product Categories
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-200">
+                <Tags className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                <span>Product Categories</span>
               </h2>
               <ul className="mt-4 space-y-2.5 text-sm text-emerald-100/80">
                 {categories.length > 0 ? (
@@ -93,16 +152,27 @@ export function PublicLayout({
                     <li key={cat.id}>
                       <Link
                         href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                        className="transition-colors hover:text-white"
+                        className="inline-flex items-center gap-2 transition-colors hover:text-white"
                       >
-                        {cat.name}
+                        <Package
+                          className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                          aria-hidden="true"
+                        />
+                        <span>{cat.name}</span>
                       </Link>
                     </li>
                   ))
                 ) : (
                   <li>
-                    <Link href="/products" className="transition-colors hover:text-white">
-                      View Product Catalogue
+                    <Link
+                      href="/products"
+                      className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                    >
+                      <Package
+                        className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                        aria-hidden="true"
+                      />
+                      <span>View Product Catalogue</span>
                     </Link>
                   </li>
                 )}
@@ -110,36 +180,66 @@ export function PublicLayout({
             </div>
 
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-200">
-                Business Solutions
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-200">
+                <Briefcase className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                <span>Business Solutions</span>
               </h2>
               <ul className="mt-4 space-y-2.5 text-sm text-emerald-100/80">
                 <li>
-                  <Link href="/business" className="transition-colors hover:text-white">
-                    Business Enquiry
+                  <Link
+                    href="/business"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Building2
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Business Enquiry</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/distributors" className="transition-colors hover:text-white">
-                    Distributor Application
+                  <Link
+                    href="/distributors"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Users
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Distributor Application</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/software/mera-vyapar" className="transition-colors hover:text-white">
-                    Mera Vyapar
+                  <Link
+                    href="/software/mera-vyapar"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <Laptop
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Mera Vyapar</span>
                   </Link>
                 </li>
                 <li>
-                  <Link href="/quality" className="transition-colors hover:text-white">
-                    Quality &amp; Standards
+                  <Link
+                    href="/quality"
+                    className="inline-flex items-center gap-2 transition-colors hover:text-white"
+                  >
+                    <ShieldCheck
+                      className="h-3.5 w-3.5 shrink-0 text-emerald-300/80"
+                      aria-hidden="true"
+                    />
+                    <span>Quality &amp; Standards</span>
                   </Link>
                 </li>
               </ul>
             </div>
 
             <div>
-              <h2 className="text-xs font-semibold uppercase tracking-wider text-emerald-200">
-                Get in Touch
+              <h2 className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-emerald-200">
+                <Mail className="h-3.5 w-3.5 text-emerald-300" aria-hidden="true" />
+                <span>Get in Touch</span>
               </h2>
               <ul className="mt-4 space-y-3 text-sm text-emerald-100/80">
                 {phone ? (
@@ -172,9 +272,9 @@ export function PublicLayout({
                   <li>
                     <Link
                       href="/contact"
-                      className="inline-flex items-center gap-1.5 hover:text-white"
+                      className="inline-flex items-center gap-2 hover:text-white"
                     >
-                      <Mail className="h-4 w-4 text-emerald-300" aria-hidden="true" />
+                      <Mail className="h-4 w-4 shrink-0 text-emerald-300" aria-hidden="true" />
                       <span>Submit Contact Enquiry</span>
                     </Link>
                   </li>
@@ -192,16 +292,27 @@ export function PublicLayout({
               {APP_IDENTITY.name}. All rights reserved.
             </p>
             <div className="flex flex-wrap items-center justify-center gap-5">
-              <Link href="/privacy" className="transition-colors hover:text-white">
-                Privacy Policy
+              <Link
+                href="/privacy"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+              >
+                <Lock className="h-3.5 w-3.5 text-emerald-300/80" aria-hidden="true" />
+                <span>Privacy Policy</span>
               </Link>
-              <Link href="/terms" className="transition-colors hover:text-white">
-                Terms &amp; Conditions
+              <Link
+                href="/terms"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+              >
+                <FileText className="h-3.5 w-3.5 text-emerald-300/80" aria-hidden="true" />
+                <span>Terms &amp; Conditions</span>
               </Link>
             </div>
           </div>
         </div>
       </footer>
+      <Suspense fallback={null}>
+        <FloatingNavbar />
+      </Suspense>
     </div>
   );
 }
