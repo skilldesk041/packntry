@@ -1,9 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { PortalLayout } from "@/components/layout/PortalLayout";
 import type { BreadcrumbItem } from "@/components/navigation/Navigation";
-import { PORTAL_NAVIGATION } from "@/config/navigation";
-import { PORTALS } from "@/config/portals";
 import { getSession, requireSuperAdminWithMfa } from "@/server/auth/guards";
 
 interface SuperAdminShellProps {
@@ -12,7 +9,7 @@ interface SuperAdminShellProps {
   children: ReactNode;
 }
 
-async function SuperAdminGate({ pageTitle, breadcrumbs, children }: SuperAdminShellProps) {
+async function SuperAdminGate({ children }: SuperAdminShellProps) {
   const session = await getSession();
   if (!session) {
     redirect("/su/login");
@@ -31,27 +28,17 @@ async function SuperAdminGate({ pageTitle, breadcrumbs, children }: SuperAdminSh
     redirect(`/auth/access-denied?portal=su&reason=${reason}`);
   }
 
-  return (
-    <PortalLayout
-      portalName={PORTALS.su.name}
-      pageTitle={pageTitle}
-      breadcrumbs={breadcrumbs ?? [{ label: "Super Admin", href: "/su" }, { label: pageTitle }]}
-      navGroups={PORTAL_NAVIGATION.su}
-      userEmail={session.email}
-      signOutRedirectTo="/su/login"
-    >
-      {children}
-    </PortalLayout>
-  );
+  return <>{children}</>;
 }
 
 export function SuperAdminShell(props: SuperAdminShellProps) {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen flex items-center justify-center bg-background text-sm text-muted-foreground">
-          Verifying Super Admin session...
-        </main>
+        <div className="space-y-4 animate-pulse py-4">
+          <div className="h-6 w-48 rounded bg-muted/60" />
+          <div className="h-40 w-full rounded-xl bg-muted/40" />
+        </div>
       }
     >
       <SuperAdminGate {...props} />

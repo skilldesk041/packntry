@@ -29,7 +29,7 @@ export function PortalLayout({
   const [mobileOpen, setMobileOpen] = useState(false);
 
   return (
-    <div className="min-h-screen flex bg-background text-foreground">
+    <div className="h-screen overflow-hidden flex bg-background text-foreground">
       <AppSidebar
         portalName={portalName}
         groups={navGroups}
@@ -38,7 +38,7 @@ export function PortalLayout({
         onCloseMobile={() => setMobileOpen(false)}
         userEmail={userEmail}
       />
-      <div className="flex min-w-0 flex-1 flex-col">
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader
           title={pageTitle}
           breadcrumbs={breadcrumbs}
@@ -48,7 +48,7 @@ export function PortalLayout({
           userEmail={userEmail}
           signOutRedirectTo={signOutRedirectTo}
         />
-        <main className="flex-1 p-4 sm:p-6">{children}</main>
+        <main className="flex-1 overflow-y-auto p-4 sm:p-6">{children}</main>
       </div>
     </div>
   );

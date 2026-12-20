@@ -1,9 +1,6 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
-import { PortalLayout } from "@/components/layout/PortalLayout";
 import type { BreadcrumbItem } from "@/components/navigation/Navigation";
-import { PORTAL_NAVIGATION } from "@/config/navigation";
-import { PORTALS } from "@/config/portals";
 import { getFactoryContext, type FactoryContext } from "@/modules/manufacturing/factory-context";
 import type { PermissionCode } from "@/server/auth/constants";
 import { getSession } from "@/server/auth/guards";
@@ -15,12 +12,7 @@ interface FactoryShellProps {
   children: (ctx: FactoryContext) => ReactNode;
 }
 
-async function FactoryGate({
-  pageTitle,
-  breadcrumbs,
-  requiredPermission,
-  children,
-}: FactoryShellProps) {
+async function FactoryGate({ requiredPermission, children }: FactoryShellProps) {
   const session = await getSession();
   if (!session) {
     redirect("/factory/login");
@@ -39,27 +31,17 @@ async function FactoryGate({
     );
   }
 
-  return (
-    <PortalLayout
-      portalName={ctx.organizationName || PORTALS.factory.name}
-      pageTitle={pageTitle}
-      breadcrumbs={breadcrumbs ?? [{ label: "Factory", href: "/factory" }, { label: pageTitle }]}
-      navGroups={PORTAL_NAVIGATION.factory}
-      userEmail={session.email}
-      signOutRedirectTo="/factory/login"
-    >
-      {children(ctx)}
-    </PortalLayout>
-  );
+  return <>{children(ctx)}</>;
 }
 
 export function FactoryShell(props: FactoryShellProps) {
   return (
     <Suspense
       fallback={
-        <main className="min-h-screen flex items-center justify-center bg-background text-sm text-muted-foreground">
-          Verifying factory workspace...
-        </main>
+        <div className="space-y-4 animate-pulse py-4">
+          <div className="h-6 w-48 rounded bg-muted/60" />
+          <div className="h-40 w-full rounded-xl bg-muted/40" />
+        </div>
       }
     >
       <FactoryGate {...props} />
