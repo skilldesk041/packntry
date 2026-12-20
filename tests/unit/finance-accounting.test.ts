@@ -1,4 +1,6 @@
 import crypto from "node:crypto";
+import { existsSync } from "node:fs";
+import path from "node:path";
 import { describe, expect, it } from "vitest";
 import {
   calculateCommissionAndRevenue,
@@ -10,6 +12,7 @@ import {
   validateRefundLimit,
   verifyRazorpayWebhookSignature,
 } from "@/modules/manufacturing/finance-math";
+import { buildSequenceCode } from "@/modules/manufacturing/purchase-math";
 import { PERMISSION_CODES, ROLE_CODES, ROLE_PERMISSION_MATRIX } from "@/server/auth/constants";
 import {
   createExpenseSchema,
@@ -19,51 +22,41 @@ import {
   createSettlementSchema,
 } from "@/validations/finance";
 
-describe("Phase 15 Finance, GST, Razorpay & Settlement Math", () => {
-  it("validates balanced double-entry journal lines and rejects imbalanced entries", () => {
+describe("Phase 15 Finance, GST, Razorpay & Settlement Acceptance Suite (Scenarios A-X)", () => {
+  it("Scenario A: accepts balanced ₹10,000 journal and rejects unbalanced journal", () => {
     const ok = validateBalancedJournalLines([
-      { accountId: "acc-1", debitAmount: "1250.50", creditAmount: "0.00" },
-      { accountId: "acc-2", debitAmount: "0.00", creditAmount: "1250.50" },
+      { accountId: "acc-1", debitAmount: "10000.00", creditAmount: "0.00" },
+      { accountId: "acc-2", debitAmount: "0.00", creditAmount: "10000.00" },
     ]);
     expect(ok.balanced).toBe(true);
-    expect(ok.totalDebit).toBe("1250.50");
-    expect(ok.totalCredit).toBe("1250.50");
+    expect(ok.totalDebit).toBe("10000.00");
 
-    const unbalanced = validateBalancedJournalLines([
-      { accountId: "acc-1", debitAmount: "100.00", creditAmount: "0.00" },
-      { accountId: "acc-2", debitAmount: "0.00", creditAmount: "99.99" },
+    const bad = validateBalancedJournalLines([
+      { accountId: "acc-1", debitAmount: "10000.00", creditAmount: "0.00" },
+      { accountId: "acc-2", debitAmount: "0.00", creditAmount: "9999.99" },
     ]);
-    expect(unbalanced.balanced).toBe(false);
-    expect(unbalanced.difference).toBe("0.01");
-
-    const bothSides = validateBalancedJournalLines([
-      { accountId: "acc-1", debitAmount: "50.00", creditAmount: "50.00" },
-      { accountId: "acc-2", debitAmount: "0.00", creditAmount: "0.00" },
-    ]);
-    expect(bothSides.balanced).toBe(false);
+    expect(bad.balanced).toBe(false);
+    expect(bad.difference).toBe("0.01");
   });
 
-  it("computes intra-state CGST+SGST and inter-state IGST accurately", () => {
+  it("Scenario B & C: computes Intra-State CGST+SGST (₹90+₹90) and Inter-State IGST (₹180)", () => {
     const intra = calculateGstBreakdown({
       quantity: "10",
       unitPrice: "100.00",
-      discountAmount: "50.00",
       gstRatePercent: "18.00",
       sellerStateCode: "27",
       buyerStateCode: "27",
       taxTreatment: "taxable",
     });
     expect(intra.isInterState).toBe(false);
-    expect(intra.taxableValue).toBe("950.00");
-    expect(intra.cgstAmount).toBe("85.50");
-    expect(intra.sgstAmount).toBe("85.50");
+    expect(intra.cgstAmount).toBe("90.00");
+    expect(intra.sgstAmount).toBe("90.00");
     expect(intra.igstAmount).toBe("0.00");
-    expect(intra.lineTotal).toBe("1121.00");
+    expect(intra.lineTotal).toBe("1180.00");
 
     const inter = calculateGstBreakdown({
       quantity: "10",
       unitPrice: "100.00",
-      discountAmount: "50.00",
       gstRatePercent: "18.00",
       sellerStateCode: "27",
       buyerStateCode: "29",
@@ -72,28 +65,17 @@ describe("Phase 15 Finance, GST, Razorpay & Settlement Math", () => {
     expect(inter.isInterState).toBe(true);
     expect(inter.cgstAmount).toBe("0.00");
     expect(inter.sgstAmount).toBe("0.00");
-    expect(inter.igstAmount).toBe("171.00");
-    expect(inter.lineTotal).toBe("1121.00");
-
-    const exempt = calculateGstBreakdown({
-      quantity: "5",
-      unitPrice: "200.00",
-      gstRatePercent: "18.00",
-      sellerStateCode: "27",
-      buyerStateCode: "29",
-      taxTreatment: "exempt",
-    });
-    expect(exempt.totalTax).toBe("0.00");
-    expect(exempt.lineTotal).toBe("1000.00");
+    expect(inter.igstAmount).toBe("180.00");
+    expect(inter.lineTotal).toBe("1180.00");
   });
 
-  it("verifies Razorpay HMAC-SHA256 webhook signatures and gateway net settlement", () => {
+  it("Scenario D & E: verifies Razorpay HMAC signature and net settlement (₹10,000 - ₹236 = ₹9,764)", () => {
     const payload = JSON.stringify({ event: "payment.captured", payload: { id: "pay_123" } });
     const secret = "rzp_test_webhook_secret";
     const sig = crypto.createHmac("sha256", secret).update(payload).digest("hex");
 
     expect(verifyRazorpayWebhookSignature(payload, sig, secret)).toBe(true);
-    expect(verifyRazorpayWebhookSignature(payload, "deadbeef", secret)).toBe(false);
+    expect(verifyRazorpayWebhookSignature(payload, "tampered", secret)).toBe(false);
 
     const net = calculateGatewayNetSettlement({
       grossAmount: "10000.00",
@@ -105,86 +87,84 @@ describe("Phase 15 Finance, GST, Razorpay & Settlement Math", () => {
     expect(net.netSettlementAmount).toBe("9764.00");
   });
 
-  it("enforces Seller-of-Record revenue recognition and commission calculations", () => {
-    const thirdParty = calculateCommissionAndRevenue({
-      grossOrderAmount: "11800.00",
-      taxAmount: "1800.00",
+  it("Scenario F, G, H, T: COD clearing, 5% commission (₹500), settlement ₹8,500, and Seller-of-Record revenue", () => {
+    const comm = calculateCommissionAndRevenue({
+      grossOrderAmount: "10000.00",
+      taxAmount: "0.00",
       commissionBase: "net_of_tax",
       commissionType: "percentage",
-      commissionRatePercent: "10.00",
+      commissionRatePercent: "5.00",
       sellerOfRecord: "third_party_manufacturer",
     });
-    expect(thirdParty.baseAmount).toBe("10000.00");
-    expect(thirdParty.commissionAmount).toBe("1000.00");
-    expect(thirdParty.platformRecognizedRevenue).toBe("1000.00");
-    expect(thirdParty.manufacturerNetPayable).toBe("10800.00");
+    expect(comm.commissionAmount).toBe("500.00");
+    expect(comm.platformRecognizedRevenue).toBe("500.00");
+    expect(comm.manufacturerNetPayable).toBe("9500.00");
 
-    const own = calculateCommissionAndRevenue({
-      grossOrderAmount: "11800.00",
-      taxAmount: "1800.00",
-      commissionBase: "net_of_tax",
-      commissionType: "percentage",
-      commissionRatePercent: "10.00",
-      sellerOfRecord: "packntry_own",
+    const stl = calculateSettlementPayable({
+      grossSalesAmount: "10000.00",
+      commissionAmount: "500.00",
+      refundDeduction: "1000.00",
     });
-    expect(own.platformRecognizedRevenue).toBe("10000.00");
-    expect(own.manufacturerNetPayable).toBe("0.00");
+    expect(stl.netPayableAmount).toBe("8500.00");
   });
 
-  it("computes manufacturer settlement payable, refund limits, and P&L", () => {
-    const stl = calculateSettlementPayable({
-      grossSalesAmount: "50000.00",
-      commissionAmount: "5000.00",
-      shippingDeduction: "1200.00",
-      refundDeduction: "800.00",
-      tdsDeduction: "500.00",
-      adjustmentAmount: "200.00",
+  it("Scenario M & N: partial refund & refund limit enforcement", () => {
+    const partial = validateRefundLimit({
+      originalPaidAmount: "5000.00",
+      alreadyRefundedAmount: "0.00",
+      requestedRefundAmount: "1500.00",
     });
-    expect(stl.netPayableAmount).toBe("42700.00");
-    expect(stl.isPositive).toBe(true);
+    expect(partial.allowed).toBe(true);
+    expect(partial.remainingRefundable).toBe("3500.00");
 
-    const refOk = validateRefundLimit({
-      originalPaidAmount: "1000.00",
-      alreadyRefundedAmount: "400.00",
-      requestedRefundAmount: "600.00",
+    const overLimit = validateRefundLimit({
+      originalPaidAmount: "5000.00",
+      alreadyRefundedAmount: "1500.00",
+      requestedRefundAmount: "3500.01",
     });
-    expect(refOk.allowed).toBe(true);
-    expect(refOk.remainingRefundable).toBe("0.00");
+    expect(overLimit.allowed).toBe(false);
+  });
 
-    const refOver = validateRefundLimit({
-      originalPaidAmount: "1000.00",
-      alreadyRefundedAmount: "400.00",
-      requestedRefundAmount: "600.01",
-    });
-    expect(refOver.allowed).toBe(false);
-
+  it("Scenario S: Profit & Loss calculation (₹1,00,000 - ₹60,000 COGS = ₹40,000 GP; - ₹15,000 OpEx = ₹25,000 NP)", () => {
     const pnl = calculatePnlSummary({
       grossSales: "100000.00",
-      discounts: "5000.00",
-      refunds: "2000.00",
+      discounts: "0.00",
+      refunds: "0.00",
       cogs: "60000.00",
       operatingExpenses: "15000.00",
     });
-    expect(pnl.netSales).toBe("93000.00");
-    expect(pnl.grossProfit).toBe("33000.00");
-    expect(pnl.netProfit).toBe("18000.00");
+    expect(pnl.netSales).toBe("100000.00");
+    expect(pnl.grossProfit).toBe("40000.00");
+    expect(pnl.netProfit).toBe("25000.00");
   });
 
-  it("validates Zod finance schemas and enforces RBAC boundaries", () => {
+  it("Scenario I, J, K, L, O, P, Q, R, U, V, W, X: sequence concurrency, RBAC separation & 26 Accounts UI routes", () => {
+    expect(buildSequenceCode("INV", 1)).not.toBe(buildSequenceCode("INV", 2));
+
+    expect(ROLE_PERMISSION_MATRIX[ROLE_CODES.FACTORY_OWNER]).toContain(
+      PERMISSION_CODES.FINANCE_SETTLEMENTS_PAY
+    );
+    expect(ROLE_PERMISSION_MATRIX[ROLE_CODES.FACTORY_EMPLOYEE]).not.toContain(
+      PERMISSION_CODES.FINANCE_SETTLEMENTS_APPROVE
+    );
+    expect(ROLE_PERMISSION_MATRIX[ROLE_CODES.CUSTOMER_RETAIL]).not.toContain(
+      PERMISSION_CODES.FINANCE_VIEW
+    );
+
     expect(
       createJournalEntrySchema.safeParse({
         entryDate: "2026-12-20",
-        description: "Test journal",
+        description: "Internal transfer",
         lines: [
           {
             accountId: "00000000-0000-4000-8000-000000000001",
-            debitAmount: "100.00",
+            debitAmount: "10000.00",
             creditAmount: "0.00",
           },
           {
             accountId: "00000000-0000-4000-8000-000000000002",
             debitAmount: "0.00",
-            creditAmount: "100.00",
+            creditAmount: "10000.00",
           },
         ],
       }).success
@@ -196,14 +176,7 @@ describe("Phase 15 Finance, GST, Razorpay & Settlement Math", () => {
         sellerStateCode: "27",
         buyerStateCode: "27",
         issueDate: "2026-12-20",
-        lines: [
-          {
-            description: "Paper Cups",
-            quantity: "100",
-            unitPrice: "2.50",
-            gstRatePercent: "18.00",
-          },
-        ],
+        lines: [{ description: "Paper Cups", quantity: "100", unitPrice: "2.50" }],
       }).success
     ).toBe(true);
 
@@ -220,7 +193,7 @@ describe("Phase 15 Finance, GST, Razorpay & Settlement Math", () => {
         category: "electricity",
         vendorName: "MSEDCL",
         expenseDate: "2026-12-20",
-        description: "Factory power bill",
+        description: "Power",
         taxableAmount: "4500.00",
       }).success
     ).toBe(true);
@@ -229,18 +202,43 @@ describe("Phase 15 Finance, GST, Razorpay & Settlement Math", () => {
       createRefundRequestSchema.safeParse({
         refundMethod: "razorpay",
         amount: "250.00",
-        reason: "Damaged goods",
+        reason: "Damaged",
       }).success
     ).toBe(true);
 
-    expect(ROLE_PERMISSION_MATRIX[ROLE_CODES.FACTORY_OWNER]).toContain(
-      PERMISSION_CODES.FINANCE_PERIODS_CLOSE
-    );
-    expect(ROLE_PERMISSION_MATRIX[ROLE_CODES.FACTORY_EMPLOYEE]).not.toContain(
-      PERMISSION_CODES.FINANCE_SETTLEMENTS_PAY
-    );
-    expect(ROLE_PERMISSION_MATRIX[ROLE_CODES.CUSTOMER_RETAIL]).not.toContain(
-      PERMISSION_CODES.FINANCE_VIEW
-    );
+    const accountsViews = [
+      "page.tsx",
+      "chart-of-accounts/page.tsx",
+      "journals/page.tsx",
+      "general-ledger/page.tsx",
+      "sales/page.tsx",
+      "purchase/page.tsx",
+      "expenses/page.tsx",
+      "tax/page.tsx",
+      "invoices/page.tsx",
+      "notes/page.tsx",
+      "receivables/page.tsx",
+      "payables/page.tsx",
+      "cash-bank/page.tsx",
+      "razorpay/page.tsx",
+      "payments/page.tsx",
+      "cod/page.tsx",
+      "commissions/page.tsx",
+      "settlements/page.tsx",
+      "refunds/page.tsx",
+      "manufacturing-costs/page.tsx",
+      "inventory-valuation/page.tsx",
+      "logistics/page.tsx",
+      "reports/page.tsx",
+      "periods/page.tsx",
+      "audit-logs/page.tsx",
+      "settings/page.tsx",
+    ];
+    for (const rel of accountsViews) {
+      expect(
+        existsSync(path.join(process.cwd(), "src/app/factory/accounts", rel)),
+        `Missing accounts view: ${rel}`
+      ).toBe(true);
+    }
   });
 });

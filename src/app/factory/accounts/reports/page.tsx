@@ -1,11 +1,14 @@
 import { FactoryShell } from "@/components/factory/FactoryShell";
-import { getFinanceDashboard } from "@/modules/manufacturing/finance-service";
+import {
+  getExtendedFinanceReports,
+  getFinanceDashboard,
+} from "@/modules/manufacturing/finance-service";
 import { PERMISSION_CODES } from "@/server/auth/constants";
 
 export default async function FinanceReportsPage() {
   return (
     <FactoryShell
-      pageTitle="Financial Reports & Reconciliation"
+      pageTitle="Financial Reports & Statutory Summaries"
       breadcrumbs={[
         { label: "Factory Portal", href: "/factory" },
         { label: "Accounts & Finance", href: "/factory/accounts" },
@@ -14,13 +17,16 @@ export default async function FinanceReportsPage() {
       requiredPermission={PERMISSION_CODES.FINANCE_REPORTS_VIEW}
     >
       {async (ctx) => {
-        const { kpis } = await getFinanceDashboard(ctx);
+        const [{ kpis }, ext] = await Promise.all([
+          getFinanceDashboard(ctx),
+          getExtendedFinanceReports(ctx),
+        ]);
         return (
           <div className="space-y-6">
             <div className="flex items-center justify-between rounded-xl border border-border bg-surface p-5">
               <div>
                 <h2 className="font-semibold text-foreground">
-                  Profit &amp; Loss and Ledger Export
+                  Profit &amp; Loss, Balance Sheet, GST Summary &amp; Ledger Export
                 </h2>
                 <p className="text-xs text-muted-foreground">
                   Download sanitized CSV of all posted double-entry journals.
@@ -34,9 +40,9 @@ export default async function FinanceReportsPage() {
               </a>
             </div>
 
-            <div className="grid gap-4 sm:grid-cols-2">
+            <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
               <div className="rounded-xl border border-border bg-surface p-5 space-y-2 text-sm">
-                <h3 className="font-semibold text-foreground">Profit &amp; Loss Summary</h3>
+                <h3 className="font-semibold text-foreground">Profit &amp; Loss Statement</h3>
                 <div className="flex justify-between">
                   <span>Gross Sales</span>
                   <span className="font-mono">₹{kpis.grossSales}</span>
@@ -68,24 +74,54 @@ export default async function FinanceReportsPage() {
               </div>
 
               <div className="rounded-xl border border-border bg-surface p-5 space-y-2 text-sm">
-                <h3 className="font-semibold text-foreground">
-                  Inventory &amp; Clearing Reconciliation
-                </h3>
+                <h3 className="font-semibold text-foreground">Balance Sheet Summary</h3>
                 <div className="flex justify-between">
-                  <span>Inventory Operational Valuation</span>
-                  <span className="font-mono">₹{kpis.inventoryOperationalValuation}</span>
+                  <span>Total Assets</span>
+                  <span className="font-mono">₹{ext.balanceSheet.totalAssets}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Inventory GL Asset (1200)</span>
-                  <span className="font-mono">₹{kpis.inventoryGlBalance}</span>
+                  <span>Total Liabilities</span>
+                  <span className="font-mono">₹{ext.balanceSheet.totalLiabilities}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Pending COD Collections</span>
-                  <span className="font-mono">₹{kpis.pendingCodCollections}</span>
+                  <span>Total Equity</span>
+                  <span className="font-mono">₹{ext.balanceSheet.totalEquity}</span>
+                </div>
+                <div className="flex justify-between border-t border-border pt-2">
+                  <span>Trial Debits</span>
+                  <span className="font-mono">₹{ext.trialTotals.totalDebits}</span>
                 </div>
                 <div className="flex justify-between">
-                  <span>Pending Manufacturer Settlements</span>
-                  <span className="font-mono">₹{kpis.pendingSettlements}</span>
+                  <span>Trial Credits</span>
+                  <span className="font-mono">₹{ext.trialTotals.totalCredits}</span>
+                </div>
+              </div>
+
+              <div className="rounded-xl border border-border bg-surface p-5 space-y-2 text-sm">
+                <h3 className="font-semibold text-foreground">GST Outward Summary</h3>
+                <div className="flex justify-between">
+                  <span>Issued Invoices</span>
+                  <span className="font-mono">{ext.gstSummary.invoiceCount}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>Taxable Value</span>
+                  <span className="font-mono">₹{ext.gstSummary.taxableOutward}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>CGST Total</span>
+                  <span className="font-mono">₹{ext.gstSummary.cgstTotal}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>SGST Total</span>
+                  <span className="font-mono">₹{ext.gstSummary.sgstTotal}</span>
+                </div>
+                <div className="flex justify-between">
+                  <span>IGST Total</span>
+                  <span className="font-mono">₹{ext.gstSummary.igstTotal}</span>
+                </div>
+                <div className="flex justify-between border-t border-border pt-2">
+                  <span>Credit Notes ({ext.gstSummary.creditNoteCount})</span>
+                  <span className="font-mono">₹{ext.gstSummary.creditNoteTotal}</span>
                 </div>
               </div>
             </div>

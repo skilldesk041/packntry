@@ -2163,3 +2163,128 @@ export async function exportFinanceLedgerCsv(ctx: FactoryContext): Promise<strin
 
   return [header, ...rows].join("\n");
 }
+
+export async function listFinancialAuditLogs(ctx: FactoryContext) {
+  const db = getDb();
+  return db
+    .select()
+    .from(financialAuditEvents)
+    .where(eq(financialAuditEvents.organizationId, ctx.organizationId))
+    .orderBy(desc(financialAuditEvents.createdAt))
+    .limit(100);
+}
+
+export async function getExtendedFinanceReports(ctx: FactoryContext) {
+  const db = getDb();
+  const orgId = ctx.organizationId;
+
+  const [accounts, invs, crNotes, exps, stlRows, payRows] = await Promise.all([
+    listFinancialAccounts(ctx),
+    db.select().from(invoices).where(eq(invoices.organizationId, orgId)),
+    db.select().from(creditNotes).where(eq(creditNotes.organizationId, orgId)),
+    db.select().from(expenseRecords).where(eq(expenseRecords.organizationId, orgId)),
+    db
+      .select()
+      .from(manufacturerSettlements)
+      .where(eq(manufacturerSettlements.organizationId, orgId)),
+    db.select().from(paymentTransactions).where(eq(paymentTransactions.organizationId, orgId)),
+  ]);
+
+  let totalAssets = BigInt(0);
+  let totalLiabilities = BigInt(0);
+  let totalEquity = BigInt(0);
+  let totalTrialDebits = BigInt(0);
+  let totalTrialCredits = BigInt(0);
+
+  const trialBalance = accounts.map((acc) => {
+    const bal = parseScaledDecimal(acc.currentBalance, 2);
+    const debitNormal = isDebitNormalCategory(acc.category);
+    const debitSide = debitNormal
+      ? bal >= BigInt(0)
+        ? bal
+        : BigInt(0)
+      : bal < BigInt(0)
+        ? -bal
+        : BigInt(0);
+    const creditSide = !debitNormal
+      ? bal >= BigInt(0)
+        ? bal
+        : BigInt(0)
+      : bal < BigInt(0)
+        ? -bal
+        : BigInt(0);
+
+    totalTrialDebits += debitSide;
+    totalTrialCredits += creditSide;
+
+    if (acc.category === "asset") totalAssets += bal;
+    if (acc.category === "liability") totalLiabilities += bal;
+    if (acc.category === "equity") totalEquity += bal;
+
+    return {
+      accountCode: acc.accountCode,
+      name: acc.name,
+      category: acc.category,
+      debitBalance: formatScaledDecimal(debitSide, 2),
+      creditBalance: formatScaledDecimal(creditSide, 2),
+    };
+  });
+
+  let taxableOutward = BigInt(0);
+  let cgstTotal = BigInt(0);
+  let sgstTotal = BigInt(0);
+  let igstTotal = BigInt(0);
+  for (const inv of invs) {
+    taxableOutward += parseScaledDecimal(inv.taxableValue, 2);
+    cgstTotal += parseScaledDecimal(inv.cgstAmount, 2);
+    sgstTotal += parseScaledDecimal(inv.sgstAmount, 2);
+    igstTotal += parseScaledDecimal(inv.igstAmount, 2);
+  }
+
+  let creditNoteTotal = BigInt(0);
+  for (const cn of crNotes) {
+    creditNoteTotal += parseScaledDecimal(cn.amount, 2);
+  }
+
+  let shippingExpenseTotal = BigInt(0);
+  let manufacturingExpenseTotal = BigInt(0);
+  for (const ex of exps) {
+    const amt = parseScaledDecimal(ex.amount, 2);
+    if (ex.category === "transportation") shippingExpenseTotal += amt;
+    if (
+      ex.category === "raw_materials" ||
+      ex.category === "machine_maintenance" ||
+      ex.category === "packaging"
+    ) {
+      manufacturingExpenseTotal += amt;
+    }
+  }
+
+  return {
+    trialBalance,
+    trialTotals: {
+      totalDebits: formatScaledDecimal(totalTrialDebits, 2),
+      totalCredits: formatScaledDecimal(totalTrialCredits, 2),
+    },
+    balanceSheet: {
+      totalAssets: formatScaledDecimal(totalAssets, 2),
+      totalLiabilities: formatScaledDecimal(totalLiabilities, 2),
+      totalEquity: formatScaledDecimal(totalEquity, 2),
+    },
+    gstSummary: {
+      invoiceCount: invs.length,
+      taxableOutward: formatScaledDecimal(taxableOutward, 2),
+      cgstTotal: formatScaledDecimal(cgstTotal, 2),
+      sgstTotal: formatScaledDecimal(sgstTotal, 2),
+      igstTotal: formatScaledDecimal(igstTotal, 2),
+      creditNoteCount: crNotes.length,
+      creditNoteTotal: formatScaledDecimal(creditNoteTotal, 2),
+    },
+    costSummary: {
+      shippingExpenseTotal: formatScaledDecimal(shippingExpenseTotal, 2),
+      manufacturingExpenseTotal: formatScaledDecimal(manufacturingExpenseTotal, 2),
+    },
+    settlementCount: stlRows.length,
+    paymentCount: payRows.length,
+  };
+}
