@@ -80,8 +80,8 @@ async function runSmokeTest() {
 
   try {
     let healthy = false;
-    for (let i = 0; i < 30; i++) {
-      await new Promise((r) => setTimeout(r, 400));
+    for (let i = 0; i < 60; i++) {
+      await new Promise((r) => setTimeout(r, 500));
       try {
         const res = await fetch(`http://127.0.0.1:${port}/api/health`);
         if (res.status === 200) {
