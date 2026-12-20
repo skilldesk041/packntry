@@ -18,12 +18,17 @@ async function SuperAdminGate({ pageTitle, breadcrumbs, children }: SuperAdminSh
     redirect("/su/login");
   }
   if (session.status !== "active" || !session.emailVerified) {
-    redirect("/auth/verify-email");
+    redirect("/auth/verify-email?next=%2Fsu");
   }
   try {
     await requireSuperAdminWithMfa();
-  } catch {
-    redirect("/auth/access-denied");
+  } catch (err) {
+    const msg = err instanceof Error ? err.message.toLowerCase() : "";
+    const reason =
+      msg.includes("mfa") || msg.includes("two-factor") || msg.includes("authenticator")
+        ? "mfa_required"
+        : "not_super_admin";
+    redirect(`/auth/access-denied?portal=su&reason=${reason}`);
   }
 
   return (

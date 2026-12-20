@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { SuperAdminShell } from "@/components/su/SuperAdminShell";
+import { TotpSetupCard } from "@/components/su/TotpSetupCard";
 import { Card, CardContent, CardHeader, CardTitle, StatCard } from "@/components/ui/Card";
 import { getSecurityCenterSnapshot } from "@/modules/platform/admin-service";
 
@@ -30,6 +31,8 @@ async function SecurityContent() {
           unavailable={!snap.configured}
         />
       </div>
+
+      <TotpSetupCard />
 
       <Card>
         <CardHeader>

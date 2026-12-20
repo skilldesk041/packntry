@@ -26,15 +26,17 @@ async function FactoryGate({
     redirect("/factory/login");
   }
   if (session.status !== "active" || !session.emailVerified) {
-    redirect("/auth/verify-email");
+    redirect("/auth/verify-email?next=%2Ffactory");
   }
 
   const ctx = await getFactoryContext();
   if (!ctx) {
-    redirect("/auth/access-denied");
+    redirect("/auth/access-denied?portal=factory&reason=no_factory_membership");
   }
   if (requiredPermission && !ctx.permissions.has(requiredPermission)) {
-    redirect("/auth/access-denied");
+    redirect(
+      `/auth/access-denied?portal=factory&reason=missing_permission&perm=${encodeURIComponent(requiredPermission)}`
+    );
   }
 
   return (

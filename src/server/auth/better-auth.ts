@@ -63,7 +63,6 @@ function createBetterAuthInstance() {
         const [admin] = await db
           .select({ id: users.id })
           .from(users)
-          .innerJoin(twoFactors, eq(twoFactors.userId, users.id))
           .innerJoin(userPlatformRoles, eq(userPlatformRoles.userId, users.id))
           .innerJoin(roles, eq(roles.id, userPlatformRoles.roleId))
           .where(
@@ -71,15 +70,13 @@ function createBetterAuthInstance() {
               eq(users.emailNormalized, config.email),
               eq(users.status, "active"),
               eq(users.emailVerified, true),
-              eq(users.twoFactorEnabled, true),
-              eq(twoFactors.verified, true),
               eq(roles.code, ROLE_CODES.SUPER_ADMIN)
             )
           )
           .limit(1);
         if (!admin) {
           throw new APIError("FORBIDDEN", {
-            message: "An active Super Admin account with authenticator enrollment is required.",
+            message: "An active Super Admin account is required.",
           });
         }
       }),
