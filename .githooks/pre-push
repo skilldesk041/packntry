@@ -9,9 +9,10 @@ if [ -z "$(git status --porcelain)" ]; then
 fi
 
 echo "==> [pre-push] Dirty working tree detected. Validating exact committed HEAD in isolated temporary worktree..."
-WORKTREE_BASE=$(mktemp -d)
-WORKTREE_DIR="$WORKTREE_BASE/repo"
 ROOT_DIR=$(pwd)
+WORKTREE_BASE="$(dirname "$ROOT_DIR")/packntry-prepush-wt-$$"
+WORKTREE_DIR="$WORKTREE_BASE/repo"
+mkdir -p "$WORKTREE_BASE"
 
 cleanup() {
   cd "$ROOT_DIR" >/dev/null 2>&1 || true
