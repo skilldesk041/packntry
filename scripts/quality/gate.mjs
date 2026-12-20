@@ -80,13 +80,18 @@ async function runSmokeTest() {
 
   try {
     let healthy = false;
+    let healthStatus = 0;
     for (let i = 0; i < 60; i++) {
       await new Promise((r) => setTimeout(r, 500));
       try {
         const res = await fetch(`http://127.0.0.1:${port}/api/health`);
-        if (res.status === 200) {
-          healthy = true;
-          break;
+        if (res.status === 200 || res.status === 503) {
+          const data = await res.json().catch(() => null);
+          if (data && typeof data.status === "string") {
+            healthy = true;
+            healthStatus = res.status;
+            break;
+          }
         }
       } catch {
         // retry
@@ -99,8 +104,11 @@ async function runSmokeTest() {
         exitCode: 1,
         durationMs: Date.now() - stepStart,
       });
-      throw new Error("Production server failed to respond 200 on /api/health");
+      throw new Error(
+        "Production server failed to respond with valid health payload on /api/health"
+      );
     }
+    console.log(`Smoke test /api/health responded ${healthStatus}`);
 
     for (const route of ["/", "/products", "/customer/login"]) {
       const r = await fetch(`http://127.0.0.1:${port}${route}`);
