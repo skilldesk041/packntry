@@ -59,6 +59,10 @@ for (const rel of files) {
       findings.push(`${rel}: matched ${pat.name}`);
     }
   }
+
+  if (rel !== "scripts/quality/secret-scan.mjs" && /^(<{7} |={7}$|>{7} )/m.test(content)) {
+    findings.push(`${rel}: unresolved Git merge conflict marker detected`);
+  }
 }
 
 if (findings.length > 0) {

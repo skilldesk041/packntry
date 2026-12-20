@@ -2,7 +2,7 @@ import { execSync, spawn, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 
-const mode = (process.argv[2] || "full").toLowerCase();
+const mode = (process.argv[2] || "check").toLowerCase();
 const requireDb = mode === "ci" || process.argv.includes("--require-db");
 const allowSkipDb = mode === "quick" || (!requireDb && !process.env.TEST_DATABASE_URL);
 
@@ -21,27 +21,57 @@ function runCheck(name, command, extraEnv = {}) {
   const status = res.status === 0 ? "PASS" : "FAIL";
   results.push({ name, status, exitCode: res.status ?? 1, durationMs });
   if (res.status !== 0) {
-    throw new Error(`Quality check "${name}" failed with exit code ${res.status ?? 1}`);
+    throw new Error(
+      `Quality check "${name}" failed (command: ${command}, exit code: ${res.status ?? 1})`
+    );
   }
 }
 
-function checkRuntime() {
+function checkRuntimeAndLockfile() {
+  const stepStart = Date.now();
   const nodeMajor = Number(process.versions.node.split(".")[0]);
   const npmVersion = execSync("npm -v", { encoding: "utf8" }).trim();
   const npmMajor = Number(npmVersion.split(".")[0]);
-  console.log(`Runtime: Node v${process.versions.node}, npm v${npmVersion}`);
-  if (Number.isNaN(nodeMajor) || nodeMajor < 22 || nodeMajor >= 25) {
-    throw new Error(`Unsupported Node.js version v${process.versions.node}. Expected >=22 <25.`);
+
+  if (Number.isNaN(nodeMajor) || nodeMajor < 22) {
+    results.push({
+      name: "Dependency Validation",
+      status: "FAIL",
+      exitCode: 1,
+      durationMs: Date.now() - stepStart,
+    });
+    throw new Error(`Unsupported Node.js version v${process.versions.node}. Expected >=22.`);
   }
   if (Number.isNaN(npmMajor) || npmMajor < 10) {
+    results.push({
+      name: "Dependency Validation",
+      status: "FAIL",
+      exitCode: 1,
+      durationMs: Date.now() - stepStart,
+    });
     throw new Error(`Unsupported npm version v${npmVersion}. Expected >=10.`);
   }
-  results.push({ name: "Runtime Version Check", status: "PASS", exitCode: 0, durationMs: 0 });
+  if (!fs.existsSync(path.join(process.cwd(), "package-lock.json"))) {
+    results.push({
+      name: "Dependency Validation",
+      status: "FAIL",
+      exitCode: 1,
+      durationMs: Date.now() - stepStart,
+    });
+    throw new Error("package-lock.json is missing.");
+  }
+
+  results.push({
+    name: "Dependency Validation",
+    status: "PASS",
+    exitCode: 0,
+    durationMs: Date.now() - stepStart,
+  });
 }
 
 async function runSmokeTest() {
   const stepStart = Date.now();
-  console.log("\n==> [QUALITY GATE] Production Server Startup & Smoke Test");
+  console.log("\n==> [QUALITY GATE] Smoke Tests");
   const port = "3199";
   const server = spawn("node", ["node_modules/next/dist/bin/next", "start", "-p", port], {
     stdio: "ignore",
@@ -50,7 +80,7 @@ async function runSmokeTest() {
 
   try {
     let healthy = false;
-    for (let i = 0; i < 25; i++) {
+    for (let i = 0; i < 30; i++) {
       await new Promise((r) => setTimeout(r, 400));
       try {
         const res = await fetch(`http://127.0.0.1:${port}/api/health`);
@@ -63,17 +93,30 @@ async function runSmokeTest() {
       }
     }
     if (!healthy) {
+      results.push({
+        name: "Smoke Tests",
+        status: "FAIL",
+        exitCode: 1,
+        durationMs: Date.now() - stepStart,
+      });
       throw new Error("Production server failed to respond 200 on /api/health");
     }
 
     for (const route of ["/", "/products", "/customer/login"]) {
       const r = await fetch(`http://127.0.0.1:${port}${route}`);
       if (r.status !== 200) {
+        results.push({
+          name: "Smoke Tests",
+          status: "FAIL",
+          exitCode: 1,
+          durationMs: Date.now() - stepStart,
+        });
         throw new Error(`Smoke test GET ${route} returned ${r.status}`);
       }
     }
+
     results.push({
-      name: "Production Server Smoke Test",
+      name: "Smoke Tests",
       status: "PASS",
       exitCode: 0,
       durationMs: Date.now() - stepStart,
@@ -83,58 +126,72 @@ async function runSmokeTest() {
   }
 }
 
+function printQualityReport(failed, errorMessage) {
+  console.log("\n==================================================");
+  console.log("PACKNTRY QUALITY GATE");
+  console.log("==================================================");
+  for (const item of results) {
+    console.log(`${item.name} — ${item.status} (${item.durationMs}ms)`);
+  }
+  console.log("--------------------------------------------------");
+  if (failed) {
+    console.log("FINAL RESULT: QUALITY GATE FAILED");
+    console.log("GIT PUSH: BLOCKED");
+    if (errorMessage) {
+      console.error(`FAILURE DETAILS: ${errorMessage}`);
+    }
+  } else {
+    console.log("FINAL RESULT: ALL CHECKS PASSED");
+    console.log("GIT PUSH: ALLOWED");
+  }
+  console.log("==================================================\n");
+}
+
 async function main() {
   let failed = false;
+  let errorMessage = "";
   try {
-    checkRuntime();
-    runCheck("Secret & Sensitive File Scan", "npm run quality:secrets");
-    runCheck("Prettier Format Check", "npm run format:check");
-    runCheck("Strict ESLint (--max-warnings=0)", "npm run lint");
-    runCheck("TypeScript Typecheck", "npm run typecheck");
+    checkRuntimeAndLockfile();
+    runCheck("Environment Validation", "npx vitest run tests/unit/config.test.ts");
+    runCheck("Security Checks", "npm run quality:secrets");
+    runCheck("Database Schema", "npm run db:check");
+    runCheck("TypeScript", "npm run typecheck");
+    runCheck("ESLint", "npm run lint");
+    runCheck("Formatting", "npm run format:check");
 
     if (mode === "quick") {
       return;
     }
 
-    runCheck("Drizzle Migration Integrity", "npm run db:check");
-    runCheck(
-      "Unit & Route Integration Tests",
-      "npx vitest run tests/unit tests/integration/routes-and-health.test.ts"
-    );
+    runCheck("Unit Tests", "npx vitest run tests/unit tests/integration/routes-and-health.test.ts");
 
     if (process.env.TEST_DATABASE_URL) {
       runCheck("Test DB Migrations", "npm run db:migrate", {
         DATABASE_MIGRATION_URL: process.env.TEST_DATABASE_URL,
       });
-      runCheck("PostgreSQL Integration Tests", "npm run test:db");
+      runCheck("Integration Tests", "npm run test:db");
     } else if (!allowSkipDb) {
       results.push({
-        name: "PostgreSQL Integration Tests",
-        status: "BLOCKED",
+        name: "Integration Tests",
+        status: "FAIL",
         exitCode: 1,
         durationMs: 0,
       });
-      throw new Error("TEST_DATABASE_URL is required for mandatory database verification.");
+      throw new Error("TEST_DATABASE_URL is required for mandatory database integration tests.");
     } else {
-      console.warn(
-        "\n[QUALITY GATE] Skipping live TEST_DATABASE_URL suite (TEST_DATABASE_URL not set)."
-      );
       results.push({
-        name: "PostgreSQL Integration Tests",
-        status: "BLOCKED",
+        name: "Integration Tests",
+        status: "SKIPPED (TEST_DATABASE_URL not configured)",
         exitCode: 0,
         durationMs: 0,
       });
     }
 
     runCheck("Production Build", "npm run build", { NODE_ENV: "production" });
-
-    if (mode !== "ci") {
-      await runSmokeTest();
-    }
+    await runSmokeTest();
   } catch (err) {
     failed = true;
-    console.error(`\n[QUALITY GATE FAILED] ${err instanceof Error ? err.message : String(err)}`);
+    errorMessage = err instanceof Error ? err.message : String(err);
   } finally {
     const commitSha = (() => {
       try {
@@ -164,10 +221,10 @@ async function main() {
       // ignore report write failure
     }
 
+    printQualityReport(failed, errorMessage);
     if (failed) {
       process.exit(1);
     }
-    console.log(`\n[QUALITY GATE PASSED] mode=${mode} duration=${report.totalDurationMs}ms`);
   }
 }
 

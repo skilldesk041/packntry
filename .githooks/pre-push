@@ -1,10 +1,34 @@
 #!/bin/sh
 set -e
 
-if [ -n "$(git status --porcelain)" ]; then
-  echo "ERROR: [pre-push] Working tree is not clean. Commit or stash changes before pushing so the exact outgoing commit is verified."
-  exit 1
+echo "==> [pre-push] Preparing Packntry permanent quality gate..."
+
+if [ -z "$(git status --porcelain)" ]; then
+  npm run quality:check
+  exit $?
 fi
 
-echo "==> [pre-push] Running Packntry mandatory quality gate..."
-npm run quality:prepush
+echo "==> [pre-push] Dirty working tree detected. Validating exact committed HEAD in isolated temporary worktree..."
+WORKTREE_DIR=".git/tmp-prepush-worktree-$$"
+ROOT_DIR=$(pwd)
+
+cleanup() {
+  cd "$ROOT_DIR" >/dev/null 2>&1 || true
+  git worktree remove --force "$WORKTREE_DIR" >/dev/null 2>&1 || rm -rf "$WORKTREE_DIR" >/dev/null 2>&1 || true
+}
+trap cleanup EXIT
+
+git worktree add --detach "$WORKTREE_DIR" HEAD >/dev/null
+
+if [ -d "$ROOT_DIR/node_modules" ] && [ ! -e "$WORKTREE_DIR/node_modules" ]; then
+  if command -v cmd.exe >/dev/null 2>&1; then
+    WIN_WT=$(cygpath -w "$ROOT_DIR/$WORKTREE_DIR/node_modules" 2>/dev/null || echo "$ROOT_DIR/$WORKTREE_DIR/node_modules")
+    WIN_NM=$(cygpath -w "$ROOT_DIR/node_modules" 2>/dev/null || echo "$ROOT_DIR/node_modules")
+    cmd.exe /c mklink /J "$WIN_WT" "$WIN_NM" >/dev/null 2>&1 || ln -s "$ROOT_DIR/node_modules" "$WORKTREE_DIR/node_modules"
+  else
+    ln -s "$ROOT_DIR/node_modules" "$WORKTREE_DIR/node_modules"
+  fi
+fi
+
+cd "$WORKTREE_DIR"
+npm run quality:check

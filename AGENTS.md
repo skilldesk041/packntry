@@ -35,3 +35,22 @@ Before making any code or documentation changes, every AI coding agent MUST read
 - Never fabricate business data, API responses, or test results.
 - Generate `docs/phase-reports/PHASE_XX_REPORT.md` using the 19-section template and stop for owner approval.
 - Before pushing any Packntry code to GitHub, the coding agent must execute the complete mandatory pre-push quality gate against the exact outgoing code. All required formatting, lint, type checking, database migration, automated testing, security and production build checks must pass. If any mandatory check fails, is blocked or is not executed, the agent must not push. Fix the root cause, rerun the complete verification and proceed only after genuine success. Never bypass Git hooks or weaken CI requirements.
+
+### Mandatory Permanent Engineering Rules
+
+- Every future development task must follow `docs/DEVELOPMENT_QUALITY_CHECKLIST.md`.
+- Inspect existing implementation before making changes.
+- Never overwrite unrelated local changes.
+- Never declare a phase complete with failing mandatory checks.
+- Never commit known broken code.
+- Never push code before the complete quality gate (`npm run quality:check`) passes.
+- Never bypass Git hooks using `--no-verify`.
+- Never disable TypeScript, ESLint, or test validations to hide failures.
+- Never remove tests simply because they fail.
+- Never expose secrets or production credentials.
+- Never introduce unnecessary dependencies or infrastructure costs.
+- Always run regression checks after modifying shared modules.
+- Always report actual validation results.
+- If any validation fails, fix the root cause and rerun the quality gate.
+- If a check cannot run, report the blocker and do not declare the task complete.
+- Do not start the next development phase until the current phase satisfies its acceptance criteria.

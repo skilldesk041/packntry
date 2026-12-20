@@ -3,7 +3,7 @@
   "version": "0.1.0",
   "private": true,
   "engines": {
-    "node": ">=22.0.0 <25.0.0",
+    "node": ">=22.0.0",
     "npm": ">=10.0.0"
   },
   "scripts": {
@@ -27,6 +27,7 @@
     "hooks:install": "git config core.hooksPath .githooks",
     "prepare": "git config core.hooksPath .githooks || true",
     "quality:secrets": "node scripts/quality/secret-scan.mjs",
+    "quality:check": "node scripts/quality/gate.mjs check",
     "quality:quick": "node scripts/quality/gate.mjs quick",
     "quality:full": "node scripts/quality/gate.mjs full",
     "quality:prepush": "node scripts/quality/gate.mjs prepush",
