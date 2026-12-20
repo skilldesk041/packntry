@@ -115,6 +115,12 @@ export const PORTAL_NAVIGATION: Record<PortalId, NavGroupConfig[]> = {
           href: "/factory/inventory",
           iconName: "layers",
         },
+        {
+          id: "factory-manufacturing",
+          label: "Manufacturing",
+          href: "/factory/manufacturing",
+          iconName: "factory",
+        },
       ],
     },
     {
