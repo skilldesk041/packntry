@@ -547,3 +547,4 @@ export type {
   ManufacturingWastageType,
 };
 export * from "@/server/db/schema/manufacturing/warehouse";
+export * from "@/server/db/schema/manufacturing/logistics";
