@@ -16,11 +16,6 @@ mkdir -p "$WORKTREE_BASE"
 
 cleanup() {
   cd "$ROOT_DIR" >/dev/null 2>&1 || true
-  if [ -n "$WIN_WT" ] && command -v cmd.exe >/dev/null 2>&1; then
-    cmd.exe //c rmdir "$WIN_WT" >/dev/null 2>&1 || true
-  elif [ -L "$WORKTREE_DIR/node_modules" ]; then
-    rm -f "$WORKTREE_DIR/node_modules" >/dev/null 2>&1 || true
-  fi
   git worktree remove --force "$WORKTREE_DIR" >/dev/null 2>&1 || true
   rm -rf "$WORKTREE_BASE" >/dev/null 2>&1 || true
 }
@@ -28,15 +23,6 @@ trap cleanup EXIT
 
 git -c core.autocrlf=false worktree add --detach "$WORKTREE_DIR" HEAD >/dev/null
 
-if [ -d "$ROOT_DIR/node_modules" ] && [ ! -e "$WORKTREE_DIR/node_modules" ]; then
-  if command -v powershell.exe >/dev/null 2>&1; then
-    WIN_WT=$(cygpath -w "$WORKTREE_DIR/node_modules" 2>/dev/null || echo "$WORKTREE_DIR/node_modules")
-    WIN_NM=$(cygpath -w "$ROOT_DIR/node_modules" 2>/dev/null || echo "$ROOT_DIR/node_modules")
-    powershell.exe -NoProfile -Command "New-Item -ItemType Junction -Path '$WIN_WT' -Target '$WIN_NM'" >/dev/null 2>&1 || ln -s "$ROOT_DIR/node_modules" "$WORKTREE_DIR/node_modules"
-  else
-    ln -s "$ROOT_DIR/node_modules" "$WORKTREE_DIR/node_modules"
-  fi
-fi
-
 cd "$WORKTREE_DIR"
+npm ci --prefer-offline --no-audit --no-fund >/dev/null
 npm run quality:check
