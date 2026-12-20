@@ -21,6 +21,7 @@ import {
   type VerifiedTestimonial,
 } from "@/components/public/LandingSections";
 import { APP_IDENTITY } from "@/config/app";
+import { getMeraVyaparPromotionConfig } from "@/modules/commerce/mera-vyapar-promo.server";
 import { getPublicLandingData } from "@/modules/commerce/public-catalogue";
 
 const ILLUSTRATIVE_TEAM_PORTRAITS = [
@@ -94,8 +95,8 @@ function parseCmsFaqs(raw: unknown): FaqItem[] {
 }
 
 async function LandingPageContent() {
-  const { categories, featuredProducts, homeCms, contactSettings, landingSettings } =
-    await getPublicLandingData();
+  const [{ categories, featuredProducts, homeCms, contactSettings, landingSettings }, promo] =
+    await Promise.all([getPublicLandingData(), getMeraVyaparPromotionConfig()]);
 
   const heroSection = homeCms?.sections.find((s) => s.id === "hero");
   const aboutSection = homeCms?.sections.find((s) => s.id === "about");
@@ -130,9 +131,14 @@ async function LandingPageContent() {
   const testimonials = parseVerifiedTestimonials(landingSettings?.testimonials);
   const faqs = parseCmsFaqs(landingSettings?.faqs);
 
+  const promoSection = promo.isVisible ? (
+    <MeraVyaparShowcaseSection promo={promo} demoUrl={meraVyaparDemoUrl} />
+  ) : null;
+
   return (
     <PublicLayout categories={categories} contactSettings={contactSettings}>
       <HeroSection badge={heroBadge} heading={heroHeading} subheading={heroSubheading} />
+      {promo.placement === "after_hero" ? promoSection : null}
       <ValuePropositionStrip />
       <CategoryShowcaseSection categories={categories} />
       <FeaturedProductsSection products={featuredProducts} />
@@ -141,7 +147,7 @@ async function LandingPageContent() {
       <ProcessTimelineSection />
       <WholesaleSolutionsSection />
       <DistributorPartnershipSection />
-      <MeraVyaparShowcaseSection demoUrl={meraVyaparDemoUrl} />
+      {promo.placement === "after_distributor" ? promoSection : null}
       <WhyChoosePackntrySection />
       <VerifiedTestimonialsSection testimonials={testimonials} />
       <AnimatedTeamSection
@@ -150,6 +156,7 @@ async function LandingPageContent() {
         members={ILLUSTRATIVE_TEAM_PORTRAITS}
       />
       <FaqSection faqs={faqs} />
+      {promo.placement === "before_footer" ? promoSection : null}
       <FinalCtaSection />
     </PublicLayout>
   );

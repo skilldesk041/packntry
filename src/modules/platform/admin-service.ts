@@ -43,6 +43,7 @@ import {
   type enquiryNoteSchema,
   type enquiryStatusUpdateSchema,
   type integrationConfigMutationSchema,
+  type meraVyaparPromoMutationSchema,
   type organizationStatusMutationSchema,
   type platformSettingsMutationSchema,
   type productPublicationMutationSchema,
@@ -857,4 +858,52 @@ export async function upsertPlatformSettings(
   });
   revalidatePath("/contact");
   revalidatePath("/");
+}
+
+export async function upsertMeraVyaparPromotion(
+  input: z.infer<typeof meraVyaparPromoMutationSchema>
+) {
+  const actor = await requireSuperAdminWithMfa();
+  const db = getDb();
+  const value = {
+    isVisible: input.isVisible,
+    showOnCustomerDashboard: input.showOnCustomerDashboard,
+    placement: input.placement,
+    badgeText: input.badgeText,
+    headline: input.headline,
+    description: input.description,
+    disclaimer: input.disclaimer,
+    imageUrl: input.imageUrl,
+    registerCtaLabel: input.registerCtaLabel,
+    registerUrl: input.registerUrl,
+    accessCtaLabel: input.accessCtaLabel,
+    accessUrl: input.accessUrl,
+  };
+
+  await db
+    .insert(siteSettings)
+    .values({
+      key: "mera_vyapar_promotion",
+      value,
+      status: input.status,
+    })
+    .onConflictDoUpdate({
+      target: siteSettings.key,
+      set: {
+        value,
+        status: input.status,
+        updatedAt: new Date(),
+      },
+    });
+
+  await recordSecurityEvent({
+    eventType: "admin.cms.mera_vyapar_updated",
+    actorUserId: actor.userId,
+    targetId: "mera_vyapar_promotion",
+    outcome: "success",
+  });
+  revalidatePath("/");
+  revalidatePath("/business-software");
+  revalidatePath("/customer");
+  revalidatePath("/su/website");
 }

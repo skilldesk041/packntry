@@ -14,7 +14,7 @@ const NAV_LINKS = [
   { href: "/products", label: "Products", hasDropdown: true },
   { href: "/manufacturing", label: "Manufacturing" },
   { href: "/business", label: "Wholesale" },
-  { href: "/software/mera-vyapar", label: "Mera Vyapar" },
+  { href: "/business-software", label: "Business Software" },
   { href: "/about", label: "About Us" },
   { href: "/contact", label: "Contact" },
 ];
