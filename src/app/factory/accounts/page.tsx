@@ -7,38 +7,43 @@ const FINANCE_MODULES = [
   {
     href: "/factory/accounts/chart-of-accounts",
     label: "Chart of Accounts",
-    desc: "Ledger accounts & internal transfers",
+    desc: "Ledger accounts & balances",
   },
   {
     href: "/factory/accounts/journals",
     label: "Journal Entries",
-    desc: "Double-entry ledger & reversals",
+    desc: "Double-entry posting & reversals",
   },
+  {
+    href: "/factory/accounts/general-ledger",
+    label: "General Ledger & Trial Balance",
+    desc: "Account-wise debit/credit ledger",
+  },
+  {
+    href: "/factory/accounts/sales",
+    label: "Sales Accounting",
+    desc: "Recognized sales & commission revenue",
+  },
+  {
+    href: "/factory/accounts/purchase",
+    label: "Purchase Accounting",
+    desc: "Supplier bills & procurement payables",
+  },
+  {
+    href: "/factory/accounts/expenses",
+    label: "Income & Expenses",
+    desc: "Operating overhead & approvals",
+  },
+  { href: "/factory/accounts/tax", label: "GST Configuration", desc: "HSN/SAC slabs & tax rules" },
   {
     href: "/factory/accounts/invoices",
-    label: "GST Invoices & Notes",
-    desc: "CGST/SGST/IGST & credit/debit notes",
-  },
-  { href: "/factory/accounts/tax", label: "GST Tax Config", desc: "HSN/SAC slabs & tax rules" },
-  {
-    href: "/factory/accounts/payments",
-    label: "Payment Reconciliation",
-    desc: "Razorpay clearing & settlements",
+    label: "GST Invoices",
+    desc: "CGST/SGST/IGST tax invoices",
   },
   {
-    href: "/factory/accounts/cod",
-    label: "COD Remittances",
-    desc: "Cash collected vs bank deposits",
-  },
-  {
-    href: "/factory/accounts/commissions",
-    label: "Platform Commissions",
-    desc: "Seller-of-Record & fee rules",
-  },
-  {
-    href: "/factory/accounts/settlements",
-    label: "Manufacturer Settlements",
-    desc: "Cycle statements & payouts",
+    href: "/factory/accounts/notes",
+    label: "Credit & Debit Notes",
+    desc: "Post-invoice GST adjustments",
   },
   {
     href: "/factory/accounts/receivables",
@@ -48,12 +53,37 @@ const FINANCE_MODULES = [
   {
     href: "/factory/accounts/payables",
     label: "Supplier Payables",
-    desc: "Bills & vendor payments",
+    desc: "Vendor bills & payments",
   },
   {
-    href: "/factory/accounts/expenses",
-    label: "Operating Expenses",
-    desc: "Overhead & expense posting",
+    href: "/factory/accounts/cash-bank",
+    label: "Cash & Bank",
+    desc: "Treasury & internal transfers",
+  },
+  {
+    href: "/factory/accounts/razorpay",
+    label: "Razorpay Transactions",
+    desc: "Gateway payments & settlements",
+  },
+  {
+    href: "/factory/accounts/payments",
+    label: "Payment Reconciliation",
+    desc: "All payment & clearing records",
+  },
+  {
+    href: "/factory/accounts/cod",
+    label: "COD Reconciliation",
+    desc: "Cash collected vs bank deposits",
+  },
+  {
+    href: "/factory/accounts/commissions",
+    label: "Manufacturer Commissions",
+    desc: "Seller-of-Record & fee rules",
+  },
+  {
+    href: "/factory/accounts/settlements",
+    label: "Manufacturer Settlements",
+    desc: "Cycle statements & payouts",
   },
   {
     href: "/factory/accounts/refunds",
@@ -61,14 +91,34 @@ const FINANCE_MODULES = [
     desc: "Limit-checked refund reversals",
   },
   {
+    href: "/factory/accounts/manufacturing-costs",
+    label: "Manufacturing Costs",
+    desc: "COGS & production expenses",
+  },
+  {
+    href: "/factory/accounts/inventory-valuation",
+    label: "Inventory Valuation",
+    desc: "Subledger vs GL 1200 reconciliation",
+  },
+  {
+    href: "/factory/accounts/logistics",
+    label: "Logistics Expenses",
+    desc: "Freight, shipping & RTO costs",
+  },
+  {
+    href: "/factory/accounts/reports",
+    label: "Financial Reports",
+    desc: "P&L, Balance Sheet, GST & CSV export",
+  },
+  {
     href: "/factory/accounts/periods",
     label: "Financial Periods",
     desc: "Period locking & month-end close",
   },
   {
-    href: "/factory/accounts/reports",
-    label: "Financial Reports",
-    desc: "P&L, Balance Sheet & CSV export",
+    href: "/factory/accounts/audit-logs",
+    label: "Financial Audit Logs",
+    desc: "Immutable financial event history",
   },
   {
     href: "/factory/accounts/settings",
