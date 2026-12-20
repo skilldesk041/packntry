@@ -28,8 +28,8 @@ export function PublicLayout({
       <main className="flex-1">{children}</main>
       <footer className="bg-brand-deep text-white">
         <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-16">
-          <div className="grid grid-cols-1 gap-10 sm:grid-cols-2 lg:grid-cols-5">
-            <div className="lg:col-span-1">
+          <div className="grid grid-cols-2 gap-8 sm:gap-10 lg:grid-cols-5">
+            <div className="col-span-2 lg:col-span-1">
               <Link
                 href="/"
                 className="inline-flex items-center gap-2.5 font-heading text-lg font-bold"
@@ -183,7 +183,7 @@ export function PublicLayout({
             </div>
           </div>
 
-          <div className="mt-12 flex flex-col items-start justify-between gap-4 border-t border-emerald-800/70 pt-6 text-xs text-emerald-200/80 sm:flex-row sm:items-center">
+          <div className="mt-12 flex flex-col items-center justify-center gap-3 border-t border-emerald-800/70 pt-6 text-center text-xs text-emerald-200/80">
             <p>
               &copy;{" "}
               <Suspense fallback={<span>2026</span>}>
@@ -191,7 +191,7 @@ export function PublicLayout({
               </Suspense>{" "}
               {APP_IDENTITY.name}. All rights reserved.
             </p>
-            <div className="flex items-center gap-5">
+            <div className="flex flex-wrap items-center justify-center gap-5">
               <Link href="/privacy" className="transition-colors hover:text-white">
                 Privacy Policy
               </Link>
