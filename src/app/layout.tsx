@@ -29,7 +29,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en-IN" className={`${inter.variable} ${manrope.variable} h-full antialiased`}>
+    <html
+      lang="en-IN"
+      data-scroll-behavior="smooth"
+      className={`${inter.variable} ${manrope.variable} h-full antialiased`}
+    >
       <body className="min-h-screen flex flex-col bg-background text-foreground">{children}</body>
     </html>
   );

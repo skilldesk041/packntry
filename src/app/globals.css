@@ -56,6 +56,8 @@ h6 {
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
+    scroll-snap-type: y proximity;
+    scroll-padding-top: 4rem;
   }
 
   @keyframes packntry-fade-up {

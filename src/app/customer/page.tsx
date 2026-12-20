@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import { ProtectedPortalShell } from "@/components/auth/ProtectedPortalShell";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { FloatingNavbar } from "@/components/ui/floating-navbar";
 import { PORTALS } from "@/config/portals";
 import { getMeraVyaparPromotionConfig } from "@/modules/commerce/mera-vyapar-promo.server";
 
@@ -52,6 +53,9 @@ export default function CustomerPortalPage() {
     >
       <Suspense fallback={null}>
         <CustomerMeraVyaparCard />
+      </Suspense>
+      <Suspense fallback={null}>
+        <FloatingNavbar />
       </Suspense>
     </ProtectedPortalShell>
   );

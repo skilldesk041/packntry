@@ -68,6 +68,10 @@ export function checkRateLimit(
   };
 }
 
+export function resetRateLimit(key: string): void {
+  buckets.delete(key);
+}
+
 export function resetRateLimitBuckets(): void {
   buckets.clear();
 }

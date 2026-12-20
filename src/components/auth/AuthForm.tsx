@@ -185,12 +185,14 @@ export function AuthForm({
       setPinOpen(true);
       return;
     }
-    if (!result.twoFactorRedirect) {
-      throw new Error("Authenticator enrollment is required for Super Admin access.");
-    }
     setPassword("");
     closePin();
-    router.push("/auth/mfa");
+    if (result.twoFactorRedirect) {
+      router.push("/auth/mfa");
+      return;
+    }
+    router.push(redirectTo);
+    router.refresh();
   }
 
   async function handlePinSubmit(event: FormEvent<HTMLFormElement>) {

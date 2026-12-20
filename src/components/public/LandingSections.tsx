@@ -23,6 +23,7 @@ import { EmptyState } from "@/components/feedback/Feedback";
 import { RevealOnScroll } from "@/components/motion/MotionPrimitives";
 import { FAQAccordion, type FaqItem } from "@/components/public/FAQAccordion";
 import { Button } from "@/components/ui/Button";
+import { CalendlyCarousel, type CarouselItem } from "@/components/ui/connected-carousel";
 import type {
   PublicCategorySummary,
   PublicProductSummary,
@@ -187,6 +188,94 @@ export const DEFAULT_LANDING_FAQS: FaqItem[] = [
   },
 ];
 
+const PACKAGING_USE_CASE_SLIDES: CarouselItem[] = [
+  {
+    id: "cafes-beverage",
+    stat: "Cafes & Beverage Chains",
+    quote:
+      "Leak-resistant single and double-wall paper cups, ripple cups, and cold beverage glasses engineered for high-volume hot and cold service.",
+    author: "Paper Cups & Glasses",
+    role: "Food-Grade PE Coated • Custom & Plain Stock",
+    defaultImage: "/images/landing/hero-packaging.jpg",
+    selectedImage: "/images/landing/hero-packaging.jpg",
+    alt: "Packntry disposable paper cups and beverage packaging",
+  },
+  {
+    id: "restaurants-cloud-kitchens",
+    stat: "Restaurants & Cloud Kitchens",
+    quote:
+      "Sturdy food trays, paper bowls, and takeaway containers designed to protect meal presentation during local and regional delivery.",
+    author: "Food Trays & Bowls",
+    role: "Takeaway Ready • Hygienic Batch Packing",
+    defaultImage: "/images/landing/manufacturing-process.jpg",
+    selectedImage: "/images/landing/manufacturing-process.jpg",
+    alt: "Packntry food packaging manufacturing and quality control",
+  },
+  {
+    id: "wholesale-distributors",
+    stat: "Wholesale & Distributors",
+    quote:
+      "Consistent master-carton counts, MOQ-based trade pricing, and reliable factory dispatch for regional supply partners.",
+    author: "Bulk Carton Supply",
+    role: "MOQ Pricing • GST-Compliant Invoicing",
+    defaultImage: "/images/landing/hero-packaging.jpg",
+    selectedImage: "/images/landing/hero-packaging.jpg",
+    alt: "Packntry bulk wholesale carton packaging",
+  },
+  {
+    id: "catering-events",
+    stat: "Catering & Event Hospitality",
+    quote:
+      "Compartment plates, serving bowls, and disposable tableware packed cleanly for large-scale gatherings and institutional catering.",
+    author: "Plates & Event Packs",
+    role: "High Rigidity GSM • Multi-Pack Options",
+    defaultImage: "/images/landing/manufacturing-process.jpg",
+    selectedImage: "/images/landing/manufacturing-process.jpg",
+    alt: "Packntry disposable plates and catering supplies",
+  },
+  {
+    id: "business-billing",
+    stat: "Retail & Growing Businesses",
+    quote:
+      "Pair reliable packaging procurement with independent Mera Vyapar software for everyday billing, stock tracking, and business operations.",
+    author: "Mera Vyapar Software",
+    role: "Independent SaaS • vyapar.sbci.online",
+    defaultImage: "/images/landing/mera-vyapar-showcase.jpg",
+    selectedImage: "/images/landing/mera-vyapar-showcase.jpg",
+    alt: "Mera Vyapar business management software showcase",
+  },
+];
+
+export function PackagingSolutionsCarouselSection() {
+  return (
+    <section className="snap-start border-b border-border bg-background lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
+      <div className="mx-auto w-full max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-16">
+        <RevealOnScroll>
+          <div className="text-center">
+            <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
+              Industry Applications
+            </p>
+            <h2 className="mt-2 font-heading text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
+              Packaging Built for Every Business Use Case
+            </h2>
+            <p className="mx-auto mt-3 max-w-2xl text-sm text-muted-foreground sm:text-base">
+              Explore how Packntry manufacturing, bulk supply, and Mera Vyapar support different
+              commercial buyers.
+            </p>
+          </div>
+        </RevealOnScroll>
+        <div className="mt-8">
+          <CalendlyCarousel
+            items={PACKAGING_USE_CASE_SLIDES}
+            autoPlayInterval={5500}
+            pauseOnHover
+          />
+        </div>
+      </div>
+    </section>
+  );
+}
+
 export function HeroSection({
   badge,
   heading,
@@ -197,7 +286,7 @@ export function HeroSection({
   subheading: string;
 }) {
   return (
-    <section className="relative overflow-hidden bg-brand-deep text-white">
+    <section className="relative snap-start overflow-hidden bg-brand-deep text-white lg:flex lg:min-h-[calc(100svh-4rem)] lg:items-center">
       <div className="mx-auto grid max-w-[var(--public-max-width)] grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:py-24">
         <div className="lg:col-span-6">
           <p className="animate-hero-enter inline-flex items-center rounded-full border border-emerald-700/80 bg-brand-primary/70 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-100">
@@ -216,20 +305,23 @@ export function HeroSection({
             {subheading}
           </p>
           <div
-            className="animate-hero-enter mt-8 flex flex-wrap items-center gap-3.5"
+            className="animate-hero-enter mt-8 flex flex-col gap-3 sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5"
             style={{ animationDelay: "240ms" }}
           >
-            <Link href="/products">
-              <Button size="lg" className="gap-2 bg-white text-brand-deep hover:bg-emerald-50">
+            <Link href="/products" className="w-full sm:w-auto">
+              <Button
+                size="lg"
+                className="w-full gap-2 bg-white text-brand-deep hover:bg-emerald-50 sm:w-auto"
+              >
                 <span>Explore Products</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
             </Link>
-            <Link href="/business">
+            <Link href="/business" className="w-full sm:w-auto">
               <Button
                 variant="outline"
                 size="lg"
-                className="border-emerald-400/50 bg-transparent text-white hover:bg-emerald-900/60 hover:text-white"
+                className="w-full border-emerald-400/50 bg-transparent text-white hover:bg-emerald-900/60 hover:text-white sm:w-auto"
               >
                 Get Wholesale Quote
               </Button>
@@ -294,7 +386,7 @@ export function ValuePropositionStrip() {
 
 export function CategoryShowcaseSection({ categories }: { categories: PublicCategorySummary[] }) {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
+    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -358,7 +450,7 @@ export function FeaturedProductsSection({ products }: { products: PublicProductS
   if (products.length === 0) return null;
 
   return (
-    <section className="border-y border-border bg-surface">
+    <section className="snap-start border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -440,7 +532,7 @@ export function FeaturedProductsSection({ products }: { products: PublicProductS
 
 export function AboutPackntrySection({ heading, body }: { heading: string; body: string }) {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
+    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="grid grid-cols-1 gap-8 rounded-[var(--radius-xl)] border border-border bg-surface p-8 sm:p-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
@@ -484,7 +576,7 @@ export function AboutPackntrySection({ heading, body }: { heading: string; body:
 
 export function ManufacturingShowcaseSection({ videoUrl }: { videoUrl: string | null }) {
   return (
-    <section className="border-y border-border bg-surface">
+    <section className="snap-start border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto grid max-w-[var(--public-max-width)] grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-24">
         <RevealOnScroll variant="slide-in" className="lg:col-span-6">
           <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-background shadow-sm">
@@ -551,7 +643,7 @@ export function ManufacturingShowcaseSection({ videoUrl }: { videoUrl: string | 
 
 export function ProcessTimelineSection() {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
+    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
@@ -592,7 +684,7 @@ export function ProcessTimelineSection() {
 
 export function WholesaleSolutionsSection() {
   return (
-    <section className="bg-brand-deep text-white">
+    <section className="snap-start bg-brand-deep text-white lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
           <RevealOnScroll className="lg:col-span-5">
@@ -656,7 +748,7 @@ export function WholesaleSolutionsSection() {
 
 export function DistributorPartnershipSection() {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
+    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="grid grid-cols-1 items-center gap-8 rounded-[var(--radius-xl)] border border-border bg-brand-light-green/50 p-8 sm:p-10 lg:grid-cols-12">
           <div className="lg:col-span-7">
@@ -818,7 +910,7 @@ export function MeraVyaparShowcaseSection({
 
 export function WhyChoosePackntrySection() {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
+    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
@@ -860,7 +952,7 @@ export function VerifiedTestimonialsSection({
   if (testimonials.length === 0) return null;
 
   return (
-    <section className="border-y border-border bg-surface">
+    <section className="snap-start border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
@@ -891,7 +983,7 @@ export function VerifiedTestimonialsSection({
 
 export function FaqSection({ faqs }: { faqs: FaqItem[] }) {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
+    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <div className="mx-auto max-w-3xl">
         <RevealOnScroll>
           <div className="text-center">
@@ -913,7 +1005,7 @@ export function FaqSection({ faqs }: { faqs: FaqItem[] }) {
 
 export function FinalCtaSection() {
   return (
-    <section className="border-t border-border bg-surface">
+    <section className="snap-start border-t border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-20">
         <RevealOnScroll>
           <div className="rounded-[var(--radius-xl)] bg-brand-primary px-6 py-12 text-center text-white sm:px-12">
@@ -924,26 +1016,29 @@ export function FinalCtaSection() {
               Connect with Packntry to discuss packaging products, wholesale requirements, or Mera
               Vyapar business software solutions.
             </p>
-            <div className="mt-8 flex flex-wrap justify-center gap-3.5">
-              <Link href="/contact">
-                <Button size="lg" className="bg-white text-brand-deep hover:bg-emerald-50">
+            <div className="mx-auto mt-8 flex max-w-xs flex-col items-stretch justify-center gap-3 sm:max-w-none sm:flex-row sm:flex-wrap sm:items-center sm:gap-3.5">
+              <Link href="/contact" className="w-full sm:w-auto">
+                <Button
+                  size="lg"
+                  className="w-full bg-white text-brand-deep hover:bg-emerald-50 sm:w-auto"
+                >
                   Contact Us
                 </Button>
               </Link>
-              <Link href="/business">
+              <Link href="/business" className="w-full sm:w-auto">
                 <Button
                   variant="outline"
                   size="lg"
-                  className="border-emerald-300/50 bg-transparent text-white hover:bg-brand-deep/40 hover:text-white"
+                  className="w-full border-emerald-300/50 bg-transparent text-white hover:bg-brand-deep/40 hover:text-white sm:w-auto"
                 >
                   Request a Quote
                 </Button>
               </Link>
-              <Link href="/distributors">
+              <Link href="/distributors" className="w-full sm:w-auto">
                 <Button
                   variant="outline"
                   size="lg"
-                  className="border-emerald-300/50 bg-transparent text-white hover:bg-brand-deep/40 hover:text-white"
+                  className="w-full border-emerald-300/50 bg-transparent text-white hover:bg-brand-deep/40 hover:text-white sm:w-auto"
                 >
                   Become a Distributor
                 </Button>

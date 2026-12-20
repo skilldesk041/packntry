@@ -20,6 +20,14 @@ import {
 } from "@/components/ui/navigation-menu";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 
+if (typeof globalThis.ResizeObserver === "undefined") {
+  globalThis.ResizeObserver = class ResizeObserver {
+    observe() {}
+    unobserve() {}
+    disconnect() {}
+  };
+}
+
 afterEach(() => {
   cleanup();
 });

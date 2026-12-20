@@ -13,6 +13,7 @@ import {
   HeroSection,
   ManufacturingShowcaseSection,
   MeraVyaparShowcaseSection,
+  PackagingSolutionsCarouselSection,
   ProcessTimelineSection,
   ValuePropositionStrip,
   VerifiedTestimonialsSection,
@@ -140,6 +141,7 @@ async function LandingPageContent() {
       <HeroSection badge={heroBadge} heading={heroHeading} subheading={heroSubheading} />
       {promo.placement === "after_hero" ? promoSection : null}
       <ValuePropositionStrip />
+      <PackagingSolutionsCarouselSection />
       <CategoryShowcaseSection categories={categories} />
       <FeaturedProductsSection products={featuredProducts} />
       <AboutPackntrySection heading={aboutHeading} body={aboutBody} />

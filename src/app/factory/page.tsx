@@ -100,6 +100,7 @@ export default function FactoryPortalPage() {
       pageTitle="Overview"
       breadcrumbs={[{ label: "Factory" }, { label: "Overview" }]}
       requiredPermission={PERMISSION_CODES.FACTORY_DASHBOARD_READ}
+      allowPendingApproval={true}
     >
       {(ctx) => <FactoryOverviewContent organizationId={ctx.organizationId} />}
     </FactoryShell>

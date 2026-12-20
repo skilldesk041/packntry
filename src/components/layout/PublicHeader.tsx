@@ -1,10 +1,33 @@
 "use client";
 
-import { ArrowRight, ChevronDown, Menu, Search, User, X } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  ChevronDown,
+  Factory,
+  Laptop,
+  Menu,
+  Package,
+  Search,
+  ShieldCheck,
+  Truck,
+  User,
+  Users,
+  X,
+} from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/Button";
+import {
+  NavigationMenu,
+  NavigationMenuContent,
+  NavigationMenuItem,
+  NavigationMenuLink,
+  NavigationMenuList,
+  NavigationMenuTrigger,
+  navigationMenuTriggerStyle,
+} from "@/components/ui/navigation-menu";
 import { APP_IDENTITY } from "@/config/app";
 import { cn } from "@/lib/utils";
 import type { PublicCategorySummary } from "@/modules/commerce/public-catalogue";
@@ -30,7 +53,6 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
   const router = useRouter();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
-  const [productsOpen, setProductsOpen] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
@@ -47,7 +69,6 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
   useEffect(() => {
     const onKeyDown = (e: KeyboardEvent) => {
       if (e.key === "Escape") {
-        setProductsOpen(false);
         setLoginOpen(false);
         setSearchOpen(false);
         setMobileOpen(false);
@@ -55,7 +76,6 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
     };
     const onClickOutside = (e: MouseEvent) => {
       if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
-        setProductsOpen(false);
         setLoginOpen(false);
         setSearchOpen(false);
       }
@@ -102,97 +122,230 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
           </span>
         </Link>
 
-        <nav aria-label="Primary navigation" className="hidden items-center gap-5 xl:flex">
-          {NAV_LINKS.map((link) => {
-            const active = link.href === "/" ? pathname === "/" : pathname.startsWith(link.href);
-            if (link.hasDropdown) {
-              return (
-                <div key={link.href} className="relative">
-                  <button
-                    type="button"
-                    aria-expanded={productsOpen}
-                    aria-haspopup="menu"
-                    onClick={() => {
-                      setProductsOpen((p) => !p);
-                      setLoginOpen(false);
-                      setSearchOpen(false);
-                    }}
-                    className={cn(
-                      "inline-flex items-center gap-1 text-sm font-medium transition-colors duration-150",
-                      active ? "text-brand-primary" : "text-muted-foreground hover:text-foreground"
-                    )}
-                  >
-                    <span>{link.label}</span>
-                    <ChevronDown
-                      className={cn(
-                        "h-3.5 w-3.5 transition-transform duration-150",
-                        productsOpen && "rotate-180"
-                      )}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  {productsOpen && (
-                    <div
-                      role="menu"
-                      className="absolute left-0 top-full mt-3 w-72 rounded-[var(--radius-lg)] border border-border bg-surface p-3 shadow-md"
-                    >
+        <NavigationMenu viewport={false} aria-label="Primary navigation" className="hidden xl:flex">
+          <NavigationMenuList>
+            <NavigationMenuItem>
+              <NavigationMenuLink
+                asChild
+                data-active={pathname === "/"}
+                className={navigationMenuTriggerStyle()}
+              >
+                <Link href="/">Home</Link>
+              </NavigationMenuLink>
+            </NavigationMenuItem>
+
+            <NavigationMenuItem>
+              <NavigationMenuTrigger data-active={pathname.startsWith("/products")}>
+                Products
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <div className="grid w-[380px] gap-2 p-2 md:w-[460px] md:grid-cols-2">
+                  <div className="md:col-span-2">
+                    <NavigationMenuLink asChild>
                       <Link
                         href="/products"
-                        onClick={() => setProductsOpen(false)}
-                        className="flex items-center justify-between rounded-[var(--radius-md)] px-3 py-2 text-sm font-semibold text-foreground hover:bg-brand-light-green hover:text-brand-primary"
+                        className="flex-row items-center justify-between rounded-lg bg-brand-light-green/60 px-3 py-2.5 text-brand-primary"
                       >
-                        <span>All Packaging Products</span>
+                        <span className="flex items-center gap-2 font-semibold">
+                          <Package className="h-4 w-4" aria-hidden="true" />
+                          All Packaging Products
+                        </span>
                         <ArrowRight className="h-4 w-4" aria-hidden="true" />
                       </Link>
-                      {categories.length > 0 && (
-                        <div className="mt-2 border-t border-border pt-2">
-                          <p className="px-3 py-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
-                            Published Categories
+                    </NavigationMenuLink>
+                  </div>
+                  {categories.length > 0 ? (
+                    categories.slice(0, 6).map((cat) => (
+                      <NavigationMenuLink key={cat.id} asChild>
+                        <Link href={`/products?category=${encodeURIComponent(cat.slug)}`}>
+                          <div className="text-sm font-medium text-foreground">{cat.name}</div>
+                          <p className="line-clamp-1 text-xs text-muted-foreground">
+                            Explore {cat.name.toLowerCase()}
                           </p>
-                          <div className="mt-1 space-y-0.5">
-                            {categories.slice(0, 6).map((cat) => (
-                              <Link
-                                key={cat.id}
-                                href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                                onClick={() => setProductsOpen(false)}
-                                className="block rounded-[var(--radius-md)] px-3 py-1.5 text-sm text-muted-foreground hover:bg-muted-surface hover:text-foreground"
-                              >
-                                {cat.name}
-                              </Link>
-                            ))}
-                          </div>
-                        </div>
-                      )}
-                      <div className="mt-2 border-t border-border pt-2">
-                        <Link
-                          href="/quality"
-                          onClick={() => setProductsOpen(false)}
-                          className="block rounded-[var(--radius-md)] px-3 py-1.5 text-xs font-medium text-muted-foreground hover:bg-muted-surface hover:text-foreground"
-                        >
-                          Quality &amp; Standards
                         </Link>
-                      </div>
-                    </div>
+                      </NavigationMenuLink>
+                    ))
+                  ) : (
+                    <NavigationMenuLink asChild>
+                      <Link href="/products">
+                        <div className="text-sm font-medium text-foreground">Browse Catalogue</div>
+                        <p className="text-xs text-muted-foreground">
+                          Paper cups, plates, bowls &amp; containers
+                        </p>
+                      </Link>
+                    </NavigationMenuLink>
                   )}
+                  <div className="border-t border-border pt-2 md:col-span-2">
+                    <NavigationMenuLink asChild>
+                      <Link href="/track" className="flex-row items-center gap-2 text-xs">
+                        <Truck className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
+                        <span>Track Order &amp; Shipment Status</span>
+                      </Link>
+                    </NavigationMenuLink>
+                  </div>
                 </div>
-              );
-            }
+              </NavigationMenuContent>
+            </NavigationMenuItem>
 
-            return (
-              <Link
-                key={link.href}
-                href={link.href}
-                aria-current={active ? "page" : undefined}
-                className={cn(
-                  "text-sm font-medium transition-colors duration-150",
-                  active ? "text-brand-primary" : "text-muted-foreground hover:text-foreground"
-                )}
+            <NavigationMenuItem>
+              <NavigationMenuTrigger
+                data-active={
+                  pathname.startsWith("/manufacturing") || pathname.startsWith("/quality")
+                }
               >
-                {link.label}
-              </Link>
-            );
-          })}
-        </nav>
+                Manufacturing
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="grid w-[320px] gap-1.5 p-1">
+                  <li>
+                    <NavigationMenuLink asChild>
+                      <Link href="/manufacturing" className="flex-row items-start gap-2.5">
+                        <Factory
+                          className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="text-sm font-medium">Manufacturing Process</div>
+                          <p className="text-xs text-muted-foreground">
+                            6-stage production &amp; batch traceability
+                          </p>
+                        </div>
+                      </Link>
+                    </NavigationMenuLink>
+                  </li>
+                  <li>
+                    <NavigationMenuLink asChild>
+                      <Link href="/quality" className="flex-row items-start gap-2.5">
+                        <ShieldCheck
+                          className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="text-sm font-medium">Quality &amp; Standards</div>
+                          <p className="text-xs text-muted-foreground">
+                            4-gate incoming, in-process &amp; dispatch QC
+                          </p>
+                        </div>
+                      </Link>
+                    </NavigationMenuLink>
+                  </li>
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+
+            <NavigationMenuItem>
+              <NavigationMenuTrigger
+                data-active={
+                  pathname.startsWith("/business") && !pathname.startsWith("/business-software")
+                }
+              >
+                Wholesale
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="grid w-[320px] gap-1.5 p-1">
+                  <li>
+                    <NavigationMenuLink asChild>
+                      <Link href="/business" className="flex-row items-start gap-2.5">
+                        <Building2
+                          className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="text-sm font-medium">Wholesale &amp; Bulk Quotes</div>
+                          <p className="text-xs text-muted-foreground">
+                            MOQ pricing for retail, hotels &amp; caterers
+                          </p>
+                        </div>
+                      </Link>
+                    </NavigationMenuLink>
+                  </li>
+                  <li>
+                    <NavigationMenuLink asChild>
+                      <Link href="/distributors" className="flex-row items-start gap-2.5">
+                        <Users
+                          className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="text-sm font-medium">Distributor Partnership</div>
+                          <p className="text-xs text-muted-foreground">
+                            Apply as an authorized regional distributor
+                          </p>
+                        </div>
+                      </Link>
+                    </NavigationMenuLink>
+                  </li>
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+
+            <NavigationMenuItem>
+              <NavigationMenuTrigger
+                data-active={
+                  pathname.startsWith("/business-software") || pathname.startsWith("/software")
+                }
+              >
+                Business Software
+              </NavigationMenuTrigger>
+              <NavigationMenuContent>
+                <ul className="grid w-[320px] gap-1.5 p-1">
+                  <li>
+                    <NavigationMenuLink asChild>
+                      <Link href="/business-software" className="flex-row items-start gap-2.5">
+                        <Laptop
+                          className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="text-sm font-medium">Mera Vyapar Overview</div>
+                          <p className="text-xs text-muted-foreground">
+                            Independent billing &amp; inventory software
+                          </p>
+                        </div>
+                      </Link>
+                    </NavigationMenuLink>
+                  </li>
+                  <li>
+                    <NavigationMenuLink asChild>
+                      <Link href="/software/mera-vyapar" className="flex-row items-start gap-2.5">
+                        <ArrowRight
+                          className="mt-0.5 h-4 w-4 shrink-0 text-brand-primary"
+                          aria-hidden="true"
+                        />
+                        <div>
+                          <div className="text-sm font-medium">Access Mera Vyapar</div>
+                          <p className="text-xs text-muted-foreground">
+                            Features &amp; direct portal launch links
+                          </p>
+                        </div>
+                      </Link>
+                    </NavigationMenuLink>
+                  </li>
+                </ul>
+              </NavigationMenuContent>
+            </NavigationMenuItem>
+
+            <NavigationMenuItem>
+              <NavigationMenuLink
+                asChild
+                data-active={pathname.startsWith("/about")}
+                className={navigationMenuTriggerStyle()}
+              >
+                <Link href="/about">About Us</Link>
+              </NavigationMenuLink>
+            </NavigationMenuItem>
+
+            <NavigationMenuItem>
+              <NavigationMenuLink
+                asChild
+                data-active={pathname.startsWith("/contact")}
+                className={navigationMenuTriggerStyle()}
+              >
+                <Link href="/contact">Contact</Link>
+              </NavigationMenuLink>
+            </NavigationMenuItem>
+          </NavigationMenuList>
+        </NavigationMenu>
 
         <div className="hidden items-center gap-2.5 xl:flex">
           <div className="relative">
@@ -202,7 +355,6 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
               aria-expanded={searchOpen}
               onClick={() => {
                 setSearchOpen((p) => !p);
-                setProductsOpen(false);
                 setLoginOpen(false);
               }}
               className="inline-flex h-9 w-9 items-center justify-center rounded-[var(--radius-md)] text-muted-foreground transition-colors hover:bg-muted-surface hover:text-foreground"
@@ -237,7 +389,6 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
               aria-haspopup="menu"
               onClick={() => {
                 setLoginOpen((p) => !p);
-                setProductsOpen(false);
                 setSearchOpen(false);
               }}
               className="inline-flex h-9 items-center gap-1.5 rounded-[var(--radius-md)] px-3 text-sm font-medium text-muted-foreground transition-colors hover:bg-muted-surface hover:text-foreground"

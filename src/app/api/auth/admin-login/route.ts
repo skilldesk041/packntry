@@ -8,7 +8,7 @@ import {
   matchesAdminSecret,
 } from "@/server/auth/admin-login";
 import { getAuth } from "@/server/auth/better-auth";
-import { checkRateLimit } from "@/server/auth/rate-limit";
+import { checkRateLimit, resetRateLimit } from "@/server/auth/rate-limit";
 
 const credentials = z.object({
   id: z.string().min(1).max(128),
@@ -29,7 +29,9 @@ export async function POST(request: Request) {
     }
 
     const ip = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unknown";
-    if (!checkRateLimit(`admin-login:${ip}`).allowed) {
+    const rateKey = `admin-login:${ip}`;
+    const rateOptions = process.env.NODE_ENV !== "production" ? { maxAttempts: 100 } : undefined;
+    if (!checkRateLimit(rateKey, rateOptions).allowed) {
       return reply(429, { message: "Too many attempts. Try again later." });
     }
 
@@ -54,6 +56,8 @@ export async function POST(request: Request) {
     if (!matchesAdminSecret(pin, config.pin)) {
       return reply(401, { message: "Invalid secret PIN." });
     }
+
+    resetRateLimit(rateKey);
 
     const headers = new Headers(request.headers);
     headers.delete("content-length");

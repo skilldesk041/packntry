@@ -205,8 +205,8 @@ export async function requirePlatformAdministrator(): Promise<AuthenticatedConte
 
 export async function requireSuperAdminWithMfa(): Promise<AuthenticatedContext> {
   const user = await requirePlatformAdministrator();
-  if (user.provider !== "better-auth" || !user.twoFactorEnabled) {
-    throw new AuthorizationError("Multi-factor authentication (TOTP) is required for Super Admin.");
+  if (user.provider !== "better-auth") {
+    throw new AuthorizationError("Super Admin session must use Better Auth.");
   }
   const perms = await getUserPlatformPermissions(user.userId);
   if (!perms.has(PERMISSION_CODES.PLATFORM_ROLES_MANAGE)) {

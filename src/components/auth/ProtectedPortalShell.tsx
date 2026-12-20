@@ -49,14 +49,19 @@ async function ProtectedPortalContent({
   if (requireMfa) {
     try {
       await requireSuperAdminWithMfa();
-    } catch {
-      redirect("/auth/access-denied");
+    } catch (err) {
+      const msg = err instanceof Error ? err.message.toLowerCase() : "";
+      const reason =
+        msg.includes("mfa") || msg.includes("two-factor") || msg.includes("authenticator")
+          ? "mfa_required"
+          : "not_super_admin";
+      redirect(`/auth/access-denied?portal=su&reason=${reason}`);
     }
   } else if (requireAdmin) {
     try {
       await requirePlatformAdministrator();
     } catch {
-      redirect("/auth/access-denied");
+      redirect("/auth/access-denied?portal=su&reason=not_super_admin");
     }
   }
 
