@@ -17,6 +17,7 @@ interface ProtectedPortalShellProps {
   loginRoute: string;
   requireAdmin?: boolean;
   requireMfa?: boolean;
+  children?: React.ReactNode;
 }
 
 function inferPortalId(route: string): PortalId {
@@ -34,6 +35,7 @@ async function ProtectedPortalContent({
   loginRoute,
   requireAdmin = false,
   requireMfa = false,
+  children,
 }: ProtectedPortalShellProps) {
   const session = await getSession();
   if (!session) {
@@ -69,20 +71,23 @@ async function ProtectedPortalContent({
       userEmail={session.email}
       signOutRedirectTo={loginRoute}
     >
-      <Card>
-        <CardHeader>
-          <CardTitle>{portalName}</CardTitle>
-        </CardHeader>
-        <CardContent className="space-y-2 text-sm text-muted-foreground">
-          <p>
-            Authenticated as <span className="font-medium text-foreground">{session.email}</span>
-          </p>
-          <p>
-            Phase 04 layout and design system active. Business modules for this portal are scheduled
-            for upcoming phases.
-          </p>
-        </CardContent>
-      </Card>
+      <div className="space-y-6">
+        <Card>
+          <CardHeader>
+            <CardTitle>{portalName}</CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-2 text-sm text-muted-foreground">
+            <p>
+              Authenticated as <span className="font-medium text-foreground">{session.email}</span>
+            </p>
+            <p>
+              Phase 04 layout and design system active. Business modules for this portal are
+              scheduled for upcoming phases.
+            </p>
+          </CardContent>
+        </Card>
+        {children}
+      </div>
     </PortalLayout>
   );
 }

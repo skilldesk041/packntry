@@ -208,3 +208,29 @@ export const platformSettingsMutationSchema = z.object({
   address: z.string().trim().max(300).optional(),
   status: z.enum(PUBLICATION_STATUSES).default("draft"),
 });
+
+export const meraVyaparPromoMutationSchema = z.object({
+  isVisible: z.boolean().default(true),
+  showOnCustomerDashboard: z.boolean().default(true),
+  placement: z
+    .enum(["after_hero", "after_distributor", "before_footer"])
+    .default("after_distributor"),
+  badgeText: z.string().trim().min(2).max(80),
+  headline: z.string().trim().min(4).max(160),
+  description: z.string().trim().min(10).max(500),
+  disclaimer: z.string().trim().min(10).max(500),
+  imageUrl: z.string().trim().min(1).max(300),
+  registerCtaLabel: z.string().trim().min(2).max(60),
+  registerUrl: z
+    .string()
+    .trim()
+    .url()
+    .refine((u) => u.startsWith("https://"), "Destination URL must use HTTPS."),
+  accessCtaLabel: z.string().trim().min(2).max(60),
+  accessUrl: z
+    .string()
+    .trim()
+    .url()
+    .refine((u) => u.startsWith("https://"), "Destination URL must use HTTPS."),
+  status: z.enum(PUBLICATION_STATUSES).default("published"),
+});

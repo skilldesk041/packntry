@@ -715,16 +715,35 @@ export function DistributorPartnershipSection() {
   );
 }
 
-export function MeraVyaparShowcaseSection({ demoUrl }: { demoUrl: string | null }) {
+export function MeraVyaparShowcaseSection({
+  promo,
+  demoUrl,
+}: {
+  promo: {
+    badgeText: string;
+    headline: string;
+    description: string;
+    disclaimer: string;
+    imageUrl: string;
+    registerCtaLabel: string;
+    registerUrl: string;
+    accessCtaLabel: string;
+    accessUrl: string;
+  };
+  demoUrl?: string | null;
+}) {
   return (
-    <section className="border-y border-border bg-surface">
+    <section
+      className="border-y border-border bg-surface"
+      aria-labelledby="mera-vyapar-promo-heading"
+    >
       <div className="mx-auto grid max-w-[var(--public-max-width)] grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-24">
         <RevealOnScroll variant="scale-in" className="lg:col-span-6">
           <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-background shadow-sm">
             <div className="relative aspect-[16/10] w-full">
               <Image
-                src="/images/landing/mera-vyapar-showcase.jpg"
-                alt="Mera Vyapar desktop and mobile business billing interface preview"
+                src={promo.imageUrl}
+                alt="Mera Vyapar business management and billing software dashboard preview"
                 fill
                 sizes="(max-width: 1024px) 100vw, 600px"
                 className="object-cover"
@@ -736,24 +755,26 @@ export function MeraVyaparShowcaseSection({ demoUrl }: { demoUrl: string | null 
         <RevealOnScroll className="lg:col-span-6">
           <p className="inline-flex items-center gap-1.5 rounded-full bg-brand-light-green px-3 py-1 text-xs font-semibold text-brand-primary">
             <Laptop className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>Mera Vyapar Software</span>
+            <span>{promo.badgeText}</span>
           </p>
-          <h2 className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
-            Manage Your Business Smarter.
+          <h2
+            id="mera-vyapar-promo-heading"
+            className="mt-3 text-3xl font-bold tracking-tight text-foreground sm:text-4xl"
+          >
+            {promo.headline}
           </h2>
           <p className="mt-4 text-base leading-relaxed text-muted-foreground">
-            Explore business management software designed to simplify everyday business operations,
-            operated independently from Packntry&apos;s manufacturing division.
+            {promo.description}
           </p>
 
           <div className="mt-6 grid grid-cols-1 gap-2.5 sm:grid-cols-2">
             {[
-              "Billing & Invoicing",
-              "Inventory Management",
-              "Sales & Purchase Tracking",
-              "Customer Management",
-              "Business Reports",
-              "Isolated Customer Workspaces",
+              "GST Billing & Invoicing",
+              "Real-Time Stock & Inventory",
+              "Sales, Purchase & Party Ledgers",
+              "Retail, Wholesale & Distributor Ready",
+              "Business & Profit Reporting",
+              "Independent Cloud Workspaces",
             ].map((feature) => (
               <div
                 key={feature}
@@ -766,14 +787,17 @@ export function MeraVyaparShowcaseSection({ demoUrl }: { demoUrl: string | null 
           </div>
 
           <div className="mt-8 flex flex-wrap gap-3">
-            <Link href="/software/mera-vyapar">
+            <a href={promo.registerUrl} target="_blank" rel="noopener noreferrer">
               <Button className="gap-2">
-                <span>Explore Mera Vyapar</span>
+                <span>{promo.registerCtaLabel}</span>
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Button>
-            </Link>
-            <Link href="/software">
-              <Button variant="outline">View Software Details</Button>
+            </a>
+            <a href={promo.accessUrl} target="_blank" rel="noopener noreferrer">
+              <Button variant="outline">{promo.accessCtaLabel}</Button>
+            </a>
+            <Link href="/business-software">
+              <Button variant="ghost">Learn More</Button>
             </Link>
             {demoUrl ? (
               <a href={demoUrl} target="_blank" rel="noopener noreferrer">
@@ -784,6 +808,8 @@ export function MeraVyaparShowcaseSection({ demoUrl }: { demoUrl: string | null 
               </a>
             ) : null}
           </div>
+
+          <p className="mt-4 text-xs leading-relaxed text-muted-foreground">{promo.disclaimer}</p>
         </RevealOnScroll>
       </div>
     </section>
