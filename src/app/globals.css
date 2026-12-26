@@ -34,6 +34,10 @@
     var(--font-manrope), system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
 }
 
+html {
+  -webkit-tap-highlight-color: var(--tap-highlight);
+}
+
 body {
   background-color: var(--background);
   color: var(--foreground);
@@ -53,9 +57,120 @@ h6 {
   font-variant-numeric: tabular-nums;
 }
 
+/* Global theme-aligned text selection (preserves copy/select everywhere) */
+::selection {
+  background-color: var(--selection-bg);
+  color: var(--selection-fg);
+}
+
+/* Native form control accent & text caret */
+input,
+textarea,
+select,
+[contenteditable="true"] {
+  caret-color: var(--caret-color);
+  accent-color: var(--accent-control);
+}
+
+/* Semantic cursors */
+button:not(:disabled),
+a[href],
+[role="button"]:not([aria-disabled="true"]),
+select:not(:disabled),
+summary {
+  cursor: pointer;
+}
+
+:disabled,
+[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+/* Browser autofill compatibility (preserves password managers & autocomplete) */
+input:-webkit-autofill,
+input:-webkit-autofill:hover,
+input:-webkit-autofill:focus,
+textarea:-webkit-autofill,
+textarea:-webkit-autofill:hover,
+textarea:-webkit-autofill:focus,
+select:-webkit-autofill,
+select:-webkit-autofill:hover,
+select:-webkit-autofill:focus {
+  -webkit-text-fill-color: var(--foreground);
+  box-shadow: 0 0 0 1000px var(--brand-light-green) inset;
+  transition: background-color 9999s ease-in-out 0s;
+}
+
+/* Global compact scrollbars — WebKit (Chrome, Edge, Safari) */
+::-webkit-scrollbar {
+  width: var(--scrollbar-size);
+  height: var(--scrollbar-size);
+}
+
+::-webkit-scrollbar-track {
+  background: var(--scrollbar-track);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+  border: 2px solid var(--scrollbar-track);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+
+::-webkit-scrollbar-button {
+  display: none;
+}
+
+/* Firefox fallback without overriding WebKit pseudo-elements */
+@supports not selector(::-webkit-scrollbar) {
+  * {
+    scrollbar-width: thin;
+    scrollbar-color: var(--scrollbar-thumb) var(--scrollbar-track);
+  }
+}
+
+/* Dark sidebar scrollbar scope (Factory Portal dark green sidebar) */
+.scrollbar-dark {
+  --scrollbar-track: transparent;
+  --scrollbar-thumb: rgb(255 255 255 / 0.22);
+  --scrollbar-thumb-hover: rgb(255 255 255 / 0.42);
+}
+
 :focus-visible {
-  outline: 2px solid var(--brand-primary);
+  outline: 2px solid var(--focus-ring);
   outline-offset: 2px;
+}
+
+@media (forced-colors: active) {
+  :focus-visible {
+    outline: 2px solid Highlight;
+  }
+}
+
+/* Print styling for invoices, quotations, order summaries & reports */
+@media print {
+  header,
+  nav,
+  aside,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+
+  main {
+    overflow: visible !important;
+    padding: 0 !important;
+  }
 }
 
 @media (prefers-reduced-motion: no-preference) {

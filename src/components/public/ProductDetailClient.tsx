@@ -29,8 +29,10 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useEffect, useState, type FormEvent } from "react";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
+import { QuickLoginModal } from "@/components/auth/QuickLoginModal";
 import { KeyValueList } from "@/components/data-display/DetailView";
 import { EnquiryForm } from "@/components/public/EnquiryForm";
+import { FormattedProductDescription } from "@/components/public/FormattedProductDescription";
 import { Button } from "@/components/ui/Button";
 import { cn, formatINR } from "@/lib/utils";
 import type {
@@ -64,6 +66,8 @@ export function ProductDetailClient({
   const [enquiryModalOpen, setEnquiryModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
   const [addedToCart, setAddedToCart] = useState(false);
+  const [buyingNow, setBuyingNow] = useState(false);
+  const [quickLoginOpen, setQuickLoginOpen] = useState(false);
   const [wishlisted, setWishlisted] = useState(false);
   const [wishlistNotice, setWishlistNotice] = useState<string | null>(null);
 
@@ -124,7 +128,7 @@ export function ProductDetailClient({
     setTimeout(() => setAddedToCart(false), 1800);
   }
 
-  function handleBuyNow() {
+  async function handleBuyNow() {
     if (!hasOnlinePrice) {
       setEnquiryModalOpen(true);
       return;
@@ -139,7 +143,19 @@ export function ProductDetailClient({
       },
       quantity
     );
-    router.push("/customer/checkout");
+    setBuyingNow(true);
+    try {
+      const res = await fetch("/api/customer/profile", { cache: "no-store" });
+      if (res.ok) {
+        router.push("/customer/checkout");
+        return;
+      }
+      setQuickLoginOpen(true);
+    } catch {
+      setQuickLoginOpen(true);
+    } finally {
+      setBuyingNow(false);
+    }
   }
 
   async function handleWishlistToggle() {
@@ -239,7 +255,7 @@ export function ProductDetailClient({
                       referrerPolicy="no-referrer"
                       sizes="64px"
                       onError={() => markImageFailed(img.url)}
-                      className="object-cover"
+                      className="object-contain p-1"
                     />
                   </button>
                 ))}
@@ -247,7 +263,7 @@ export function ProductDetailClient({
             )}
 
             <div className="relative flex-1 overflow-hidden rounded-xl border border-border bg-white">
-              <div className="relative aspect-square w-full bg-[#F8FAF8]">
+              <div className="relative aspect-square w-full bg-white">
                 {activeImage && !activeImageFailed ? (
                   <Image
                     src={activeImage.url}
@@ -258,7 +274,7 @@ export function ProductDetailClient({
                     referrerPolicy="no-referrer"
                     sizes="(max-width: 1024px) 100vw, 420px"
                     onError={() => markImageFailed(activeImage.url)}
-                    className="object-cover transition-transform duration-300 hover:scale-105"
+                    className="object-contain p-3 transition-transform duration-300 hover:scale-105 sm:p-4"
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -419,11 +435,14 @@ export function ProductDetailClient({
 
               <button
                 type="button"
+                disabled={buyingNow}
                 onClick={handleBuyNow}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#0E5A36] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0B472B]"
+                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#0E5A36] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0B472B] disabled:opacity-70"
               >
                 <Zap className="h-4 w-4" aria-hidden="true" />
-                <span>{hasOnlinePrice ? "Buy Now" : "Request Quote"}</span>
+                <span>
+                  {buyingNow ? "Checking..." : hasOnlinePrice ? "Buy Now" : "Request Quote"}
+                </span>
               </button>
 
               <button
@@ -636,24 +655,36 @@ export function ProductDetailClient({
 
         <div className="p-6">
           {activeTab === "description" && (
-            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-              <div className="space-y-3 lg:col-span-7">
+            <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
+              <div className="min-w-0 space-y-3 lg:col-span-7">
                 <h2 className="text-base font-bold text-foreground">Product Description</h2>
-                <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
-                  {product.description}
-                </p>
+                <FormattedProductDescription text={product.description} />
               </div>
-              <div className="lg:col-span-5">
+              <div className="min-w-0 lg:col-span-5">
                 <h2 className="mb-3 text-base font-bold text-foreground">Quick Specifications</h2>
                 {product.specifications.length > 0 || product.materialInfo ? (
-                  <KeyValueList
-                    items={[
-                      ...(product.materialInfo
-                        ? [{ label: "Material", value: product.materialInfo }]
-                        : []),
-                      ...product.specifications,
-                    ]}
-                  />
+                  <div className="overflow-hidden rounded-lg border border-border bg-white">
+                    <dl className="divide-y divide-border">
+                      {[
+                        ...(product.materialInfo
+                          ? [{ label: "Material", value: product.materialInfo }]
+                          : []),
+                        ...product.specifications,
+                      ].map((spec) => (
+                        <div
+                          key={spec.label}
+                          className="grid grid-cols-5 gap-3 px-4 py-2.5 text-sm"
+                        >
+                          <dt className="col-span-2 text-xs font-medium uppercase tracking-wide text-muted-foreground">
+                            {spec.label}
+                          </dt>
+                          <dd className="col-span-3 min-w-0 break-words font-medium text-foreground [overflow-wrap:anywhere]">
+                            {spec.value || "—"}
+                          </dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
                 ) : (
                   <p className="text-xs text-muted-foreground">
                     Detailed specifications are confirmed on enquiry.
@@ -795,7 +826,11 @@ export function ProductDetailClient({
               </button>
               {isOpen && (
                 <div className="px-4 pb-4 text-sm leading-relaxed text-muted-foreground">
-                  {sec.body}
+                  {sec.id === "description" ? (
+                    <FormattedProductDescription text={sec.body} />
+                  ) : (
+                    sec.body
+                  )}
                 </div>
               )}
             </div>
@@ -825,7 +860,7 @@ export function ProductDetailClient({
                   href={`/products/${encodeURIComponent(item.slug)}`}
                   className="group flex flex-col overflow-hidden rounded-xl border border-border bg-white transition-colors hover:border-[#0E5A36]/50"
                 >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F8FAF8]">
+                  <div className="relative aspect-square w-full overflow-hidden bg-white sm:aspect-[4/3]">
                     {firstImg ? (
                       <Image
                         src={firstImg.url}
@@ -833,8 +868,8 @@ export function ProductDetailClient({
                         fill
                         unoptimized={/^https?:\/\//i.test(firstImg.url)}
                         referrerPolicy="no-referrer"
-                        sizes="240px"
-                        className="object-cover transition-transform duration-200 group-hover:scale-105"
+                        sizes="(max-width: 640px) 50vw, 240px"
+                        className="object-contain p-2 transition-transform duration-200 group-hover:scale-105"
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -877,7 +912,7 @@ export function ProductDetailClient({
                 {addedToCart ? "Added" : "Add"}
               </Button>
             )}
-            <Button size="sm" onClick={handleBuyNow}>
+            <Button size="sm" loading={buyingNow} onClick={handleBuyNow}>
               {hasOnlinePrice ? "Buy Now" : "Enquire"}
             </Button>
           </div>
@@ -968,6 +1003,13 @@ export function ProductDetailClient({
           </div>
         </div>
       )}
+      <QuickLoginModal
+        open={quickLoginOpen}
+        onClose={() => setQuickLoginOpen(false)}
+        redirectTo="/customer/checkout"
+        title="Sign in to complete your order"
+        description={`Continue with Google to instantly buy ${product.name} and view your full order details.`}
+      />
     </div>
   );
 }

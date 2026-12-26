@@ -1,11 +1,15 @@
 import type { Metadata } from "next";
 import { KeyValueList } from "@/components/data-display/DetailView";
+import { HeroVariantToggleCard } from "@/components/su/HeroVariantToggleCard";
 import { MobileDockToggleCard } from "@/components/su/MobileDockToggleCard";
 import { SuperAdminShell } from "@/components/su/SuperAdminShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { APP_DEFAULTS, APP_IDENTITY } from "@/config/app";
 import { getPlatformSettings } from "@/modules/platform/admin-service";
-import { getMobileFloatingDockEnabled } from "@/modules/platform/ui-settings.server";
+import {
+  getHomepageHeroVariant,
+  getMobileFloatingDockEnabled,
+} from "@/modules/platform/ui-settings.server";
 
 export const metadata: Metadata = {
   title: "Platform Settings — Super Admin",
@@ -13,14 +17,16 @@ export const metadata: Metadata = {
 };
 
 async function SettingsContent() {
-  const [contact, dockEnabled] = await Promise.all([
+  const [contact, dockEnabled, heroVariant] = await Promise.all([
     getPlatformSettings(),
     getMobileFloatingDockEnabled(),
+    getHomepageHeroVariant(),
   ]);
   const val = (contact?.value ?? {}) as Record<string, unknown>;
 
   return (
     <div className="space-y-6">
+      <HeroVariantToggleCard initialVariant={heroVariant} />
       <MobileDockToggleCard initialEnabled={dockEnabled} />
       <Card>
         <CardHeader>

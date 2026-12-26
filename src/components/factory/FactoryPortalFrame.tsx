@@ -332,7 +332,7 @@ export function FactoryPortalFrame({
       {/* Navigation */}
       <nav
         aria-label="Factory Portal navigation"
-        className="flex-1 overflow-y-auto px-3 py-3 space-y-1"
+        className="scrollbar-dark flex-1 overflow-y-auto px-3 py-3 space-y-1"
       >
         {FACTORY_NAV_SECTIONS.map((sec) => {
           const Icon = sec.icon;

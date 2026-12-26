@@ -604,7 +604,7 @@ export function ProductCreateForm({ initialUnits, categories, taxes }: ProductCr
                   <img
                     src={imageUrl.trim()}
                     alt="Product preview"
-                    className="h-16 w-16 rounded-md border border-border bg-white object-cover"
+                    className="h-16 w-16 rounded-md border border-border bg-white object-contain p-0.5"
                   />
                   <p className="text-xs text-muted-foreground">Live preview from image URL</p>
                 </div>

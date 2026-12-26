@@ -5,11 +5,13 @@ export function KeyValueList({ items }: { items: Array<{ label: string; value: R
   return (
     <dl className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
       {items.map((item) => (
-        <div key={item.label} className="border-b border-border pb-3 sm:border-b-0 sm:pb-0">
+        <div key={item.label} className="min-w-0 border-b border-border pb-3 sm:border-b-0 sm:pb-0">
           <dt className="text-xs font-medium uppercase tracking-wide text-muted-foreground">
             {item.label}
           </dt>
-          <dd className="mt-1 text-sm font-medium text-foreground">{item.value ?? "—"}</dd>
+          <dd className="mt-1 break-words text-sm font-medium text-foreground [overflow-wrap:anywhere]">
+            {item.value ?? "—"}
+          </dd>
         </div>
       ))}
     </dl>

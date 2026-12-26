@@ -37,7 +37,10 @@ function NavigationMenuList({
   return (
     <NavigationMenuPrimitive.List
       data-slot="navigation-menu-list"
-      className={cn("group flex flex-1 list-none items-center justify-center gap-1", className)}
+      className={cn(
+        "group flex flex-1 list-none items-center justify-center gap-0.5 2xl:gap-1",
+        className
+      )}
       {...props}
     />
   );
@@ -57,7 +60,7 @@ function NavigationMenuItem({
 }
 
 const navigationMenuTriggerStyle = cva(
-  "cursor-pointer group inline-flex h-9 w-max items-center justify-center rounded-md bg-transparent px-3 py-2 text-sm font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-150 hover:bg-brand-light-green/70 hover:text-brand-primary focus:bg-brand-light-green/70 focus:text-brand-primary disabled:pointer-events-none disabled:opacity-50 data-[active=true]:bg-brand-light-green data-[state=open]:bg-brand-light-green/80 data-[active=true]:text-brand-primary data-[state=open]:text-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/30 focus-visible:outline-none"
+  "cursor-pointer group inline-flex h-9 w-max shrink-0 whitespace-nowrap items-center justify-center rounded-md bg-transparent px-2.5 py-2 text-[13px] font-medium text-muted-foreground transition-[color,background-color,box-shadow] duration-150 hover:bg-brand-light-green/70 hover:text-brand-primary focus:bg-brand-light-green/70 focus:text-brand-primary disabled:pointer-events-none disabled:opacity-50 data-[active=true]:bg-brand-light-green data-[state=open]:bg-brand-light-green/80 data-[active=true]:text-brand-primary data-[state=open]:text-brand-primary focus-visible:ring-2 focus-visible:ring-brand-primary/30 focus-visible:outline-none 2xl:px-3 2xl:text-sm"
 );
 
 function NavigationMenuTrigger({
