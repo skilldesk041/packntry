@@ -23,8 +23,15 @@ import { CopyrightYear } from "@/components/layout/CopyrightYear";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { ScrollProgressBar } from "@/components/motion/MotionPrimitives";
 import { FloatingNavbar } from "@/components/ui/floating-navbar";
+import { getMobileFloatingDockEnabled } from "@/modules/platform/ui-settings.server";
 import { APP_IDENTITY } from "@/config/app";
 import type { PublicCategorySummary } from "@/modules/commerce/public-catalogue";
+
+async function ConditionalFloatingNavbar() {
+  const enabled = await getMobileFloatingDockEnabled();
+  if (!enabled) return null;
+  return <FloatingNavbar />;
+}
 
 export function PublicLayout({
   children,
@@ -311,7 +318,7 @@ export function PublicLayout({
         </div>
       </footer>
       <Suspense fallback={null}>
-        <FloatingNavbar />
+        <ConditionalFloatingNavbar />
       </Suspense>
     </div>
   );
