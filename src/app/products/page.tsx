@@ -33,7 +33,7 @@ async function ProductsCatalogueContent({
     ? parsed.data
     : { page: 1, pageSize: 12, sort: "recommended" as const };
 
-  const [categories, products, contactSettings] = await Promise.all([
+  const [categories, products, newestProducts, contactSettings] = await Promise.all([
     getPublishedCategories(),
     getPublishedProducts({
       categorySlug: query.category,
@@ -43,6 +43,11 @@ async function ProductsCatalogueContent({
       page: query.page,
       pageSize: query.pageSize,
     }),
+    getPublishedProducts({
+      sort: "newest",
+      page: 1,
+      pageSize: 6,
+    }),
     getPublishedSiteSettings("company_contact"),
   ]);
 
@@ -51,6 +56,7 @@ async function ProductsCatalogueContent({
       <ProductCatalogueClient
         categories={categories}
         items={products.items}
+        newArrivals={newestProducts.items}
         hasNextPage={products.hasNextPage}
         page={query.page}
         selectedCategory={query.category}
