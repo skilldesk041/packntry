@@ -9,9 +9,13 @@ interface PersistentPortalFrameProps {
   portalName: string;
   portalHref: string;
   loginPath: string;
+  authPaths?: string[];
   signOutRedirectTo: string;
   navGroups: NavGroupConfig[];
   userEmail?: string;
+  unlockedHrefs?: string[];
+  hideChromeWhenUnauthorized?: boolean;
+  isAuthorized?: boolean;
   children: ReactNode;
 }
 
@@ -37,13 +41,23 @@ export function PersistentPortalFrame({
   portalName,
   portalHref,
   loginPath,
+  authPaths,
   signOutRedirectTo,
   navGroups,
   userEmail,
+  unlockedHrefs,
+  hideChromeWhenUnauthorized = false,
+  isAuthorized = true,
   children,
 }: PersistentPortalFrameProps) {
   const pathname = usePathname();
-  if (pathname === loginPath || pathname.startsWith(`${loginPath}/`)) {
+  const excludedPaths = [loginPath, ...(authPaths ?? [])];
+  if (excludedPaths.some((p) => pathname === p || pathname.startsWith(`${p}/`))) {
+    return <>{children}</>;
+  }
+
+  // Strictly prevent leaking portal sidebar/navigation chrome to unauthorized sessions.
+  if (hideChromeWhenUnauthorized && !isAuthorized) {
     return <>{children}</>;
   }
 
@@ -56,6 +70,7 @@ export function PersistentPortalFrame({
       breadcrumbs={[{ label: portalName, href: portalHref }, { label: pageTitle }]}
       navGroups={navGroups}
       userEmail={userEmail}
+      unlockedHrefs={unlockedHrefs}
       signOutRedirectTo={signOutRedirectTo}
     >
       {children}

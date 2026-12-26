@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { KeyValueList } from "@/components/data-display/DetailView";
 import { FactoryShell } from "@/components/factory/FactoryShell";
+import { PublishProductButton } from "@/components/factory/PublishProductButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatINR } from "@/lib/utils";
 import { getProductDetail } from "@/modules/manufacturing/product-service";
@@ -31,8 +32,9 @@ async function ProductDetailContent({
   return (
     <div className="space-y-6">
       <Card>
-        <CardHeader>
+        <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-3">
           <CardTitle>{product.name}</CardTitle>
+          <PublishProductButton productId={product.id} />
         </CardHeader>
         <CardContent>
           <KeyValueList

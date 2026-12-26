@@ -170,7 +170,7 @@ async function InventoryDashboardContent({
       {pendingGrns.length > 0 ? (
         <div className="rounded-xl border border-border bg-surface p-4">
           <h2 className="text-sm font-semibold text-foreground">
-            Phase 10 GRNs Pending Inventory Posting ({pendingGrns.length})
+            GRNs Pending Inventory Posting ({pendingGrns.length})
           </h2>
           <div className="mt-3 space-y-2 text-xs">
             {pendingGrns.map((g) => (

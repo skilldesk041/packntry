@@ -74,19 +74,33 @@ export function AuthForm({
   const isAdmin = redirectTo === "/su";
   const showPortalSwitcher = mode === "login" && !isAdmin;
   const isGooglePortal = redirectTo === "/customer" || redirectTo === "/factory";
+  const portalScope: "customer" | "factory" | "saas" | undefined =
+    redirectTo === "/customer"
+      ? "customer"
+      : redirectTo === "/factory"
+        ? "factory"
+        : redirectTo === "/saas"
+          ? "saas"
+          : undefined;
 
   const establishFirebaseSession = useCallback(
-    async (fbUser: FirebaseUser) => {
+    async (fbUser: FirebaseUser, intent: "login" | "customer_register" = "login") => {
       const idToken = await fbUser.getIdToken(true);
       const sessionRes = await fetch("/api/auth/firebase-session", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ idToken }),
+        body: JSON.stringify({ idToken, portal: portalScope, intent }),
       });
       if (!sessionRes.ok) {
         const errPayload = (await sessionRes.json().catch(() => ({}))) as {
           error?: { message?: string };
         };
+        if (sessionRes.status === 403) {
+          const fbAuth = getFirebaseAuth();
+          if (fbAuth) {
+            await fbAuth.signOut().catch(() => undefined);
+          }
+        }
         setErrorMessage(errPayload.error?.message || "Unable to establish server session.");
         return false;
       }
@@ -103,7 +117,7 @@ export function AuthForm({
       router.refresh();
       return true;
     },
-    [redirectTo, router]
+    [portalScope, redirectTo, router]
   );
 
   useEffect(() => {
@@ -253,13 +267,16 @@ export function AuthForm({
                   : "Account created, but verification email could not be sent."
               );
             }
-            await establishFirebaseSession(cred.user);
+            await establishFirebaseSession(
+              cred.user,
+              redirectTo === "/customer" ? "customer_register" : "login"
+            );
             return;
           }
 
           try {
             const cred = await signInWithEmailAndPassword(fbAuth, email.trim(), password);
-            await establishFirebaseSession(cred.user);
+            await establishFirebaseSession(cred.user, "login");
             return;
           } catch (fbErr) {
             const fbCode =

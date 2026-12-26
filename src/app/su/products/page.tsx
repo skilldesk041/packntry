@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { EmptyState } from "@/components/feedback/Feedback";
+import { SuProductsManagerClient } from "@/components/su/SuProductsManagerClient";
 import { SuperAdminShell } from "@/components/su/SuperAdminShell";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -16,6 +17,15 @@ async function ProductsAdminContent() {
 
   return (
     <div className="space-y-6">
+      <SuProductsManagerClient
+        categories={categories.map((c) => ({
+          id: c.id,
+          name: c.name,
+          slug: c.slug,
+          status: c.status,
+        }))}
+      />
+
       <Card>
         <CardHeader>
           <CardTitle>Public Categories ({categories.length})</CardTitle>

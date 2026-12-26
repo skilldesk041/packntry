@@ -113,6 +113,13 @@
       "when": 1797753683599,
       "tag": "0015_faithful_leech",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1798265945704,
+      "tag": "0016_customer_portal_mvp",
+      "breakpoints": true
     }
   ]
 }

@@ -2,9 +2,19 @@ import "server-only";
 import { createHmac, randomBytes, timingSafeEqual } from "crypto";
 import { and, eq, gt, sql } from "drizzle-orm";
 import { getServerEnv, requireAuthSecret } from "@/config/env";
+import { recordSecurityEvent } from "@/server/auth/audit";
+import { ROLE_CODES } from "@/server/auth/constants";
 import type { AuthenticatedContext } from "@/server/auth/guards";
 import { getDb } from "@/server/db/client";
-import { sessions, users } from "@/server/db/schema";
+import {
+  factoryEmployees,
+  organizationMemberships,
+  organizations,
+  roles,
+  sessions,
+  userPlatformRoles,
+  users,
+} from "@/server/db/schema";
 import { AuthenticationError, AuthorizationError } from "@/server/errors";
 
 export const FIREBASE_SESSION_COOKIE = "packntry_fb_session";
@@ -94,12 +104,17 @@ export async function verifyFirebaseIdToken(idToken: string): Promise<{
 
 export async function createFirebaseDatabaseSession(params: {
   idToken: string;
+  portal?: "customer" | "factory" | "saas";
+  intent?: "login" | "customer_register";
   ipAddress?: string | null;
   userAgent?: string | null;
 }): Promise<{
   signedCookieValue: string;
   emailVerified: boolean;
   expiresAt: Date;
+  hasFactoryAccess: boolean;
+  isPlatformAdmin: boolean;
+  customerTier: string | null;
 }> {
   const fbUser = await verifyFirebaseIdToken(params.idToken);
   const emailNormalized = fbUser.email.toLowerCase();
@@ -135,6 +150,19 @@ export async function createFirebaseDatabaseSession(params: {
       })
       .where(eq(users.id, userId));
   } else {
+    if (params.portal === "factory") {
+      await recordSecurityEvent({
+        eventType: "auth.factory_login.denied_no_account",
+        outcome: "failure",
+        ipAddress: params.ipAddress ?? null,
+        userAgent: params.userAgent ?? null,
+        metadata: { emailNormalized },
+      });
+      throw new AuthorizationError(
+        "No authorized Factory Portal account exists for this email. Customers must sign in at the Customer Portal."
+      );
+    }
+
     const [inserted] = await db
       .insert(users)
       .values({
@@ -151,6 +179,93 @@ export async function createFirebaseDatabaseSession(params: {
     userId = inserted.id;
   }
 
+  // Only assign customer_retail on explicit customer registration — never assign factory roles.
+  if (params.intent === "customer_register" || params.portal === "customer") {
+    const [retailRole] = await db
+      .select({ id: roles.id })
+      .from(roles)
+      .where(eq(roles.code, ROLE_CODES.CUSTOMER_RETAIL))
+      .limit(1);
+    if (retailRole) {
+      const existingCustomerRole = await db
+        .select({ code: roles.code })
+        .from(userPlatformRoles)
+        .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+        .where(eq(userPlatformRoles.userId, userId));
+      const hasCustomerTier = existingCustomerRole.some(
+        (r) =>
+          r.code === ROLE_CODES.CUSTOMER_RETAIL ||
+          r.code === ROLE_CODES.CUSTOMER_BUSINESS ||
+          r.code === ROLE_CODES.CUSTOMER_DISTRIBUTOR
+      );
+      if (
+        !hasCustomerTier &&
+        !existingCustomerRole.some(
+          (r) => r.code === ROLE_CODES.SUPER_ADMIN || r.code === ROLE_CODES.PLATFORM_ADMIN
+        )
+      ) {
+        await db
+          .insert(userPlatformRoles)
+          .values({ userId, roleId: retailRole.id })
+          .onConflictDoNothing();
+      }
+    }
+  }
+
+  const [platformRoleRows, factoryRows] = await Promise.all([
+    db
+      .select({ code: roles.code })
+      .from(userPlatformRoles)
+      .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+      .where(eq(userPlatformRoles.userId, userId)),
+    db
+      .select({
+        orgStatus: organizations.status,
+        membershipStatus: organizationMemberships.status,
+        employmentStatus: factoryEmployees.employmentStatus,
+      })
+      .from(organizationMemberships)
+      .innerJoin(organizations, eq(organizationMemberships.organizationId, organizations.id))
+      .innerJoin(factoryEmployees, eq(factoryEmployees.membershipId, organizationMemberships.id))
+      .where(
+        and(
+          eq(organizationMemberships.userId, userId),
+          eq(organizations.organizationType, "packntry_internal")
+        )
+      )
+      .limit(5),
+  ]);
+
+  const roleCodes = platformRoleRows.map((r) => r.code);
+  const isPlatformAdmin =
+    roleCodes.includes(ROLE_CODES.SUPER_ADMIN) || roleCodes.includes(ROLE_CODES.PLATFORM_ADMIN);
+  const customerTier =
+    roleCodes.find(
+      (c) =>
+        c === ROLE_CODES.CUSTOMER_RETAIL ||
+        c === ROLE_CODES.CUSTOMER_BUSINESS ||
+        c === ROLE_CODES.CUSTOMER_DISTRIBUTOR
+    ) ?? null;
+  const hasFactoryAccess = factoryRows.some(
+    (r) =>
+      r.orgStatus === "active" && r.membershipStatus === "active" && r.employmentStatus === "active"
+  );
+
+  // Strict portal boundary: reject factory portal login if user has no active factory membership.
+  if (params.portal === "factory" && !hasFactoryAccess) {
+    await recordSecurityEvent({
+      eventType: "auth.factory_login.denied_no_membership",
+      actorUserId: userId,
+      targetId: userId,
+      outcome: "failure",
+      ipAddress: params.ipAddress ?? null,
+      userAgent: params.userAgent ?? null,
+    });
+    throw new AuthorizationError(
+      "This account does not have authorized Factory Portal access. Please sign in at the Customer Portal or contact your factory administrator."
+    );
+  }
+
   const env = getServerEnv();
   const token = randomBytes(32).toString("hex");
   const expiresAt = new Date(Date.now() + env.AUTH_SESSION_MAX_AGE_SECONDS * 1000);
@@ -163,10 +278,23 @@ export async function createFirebaseDatabaseSession(params: {
     userAgent: params.userAgent ?? null,
   });
 
+  await recordSecurityEvent({
+    eventType: "auth.session.created",
+    actorUserId: userId,
+    targetId: userId,
+    outcome: "success",
+    ipAddress: params.ipAddress ?? null,
+    userAgent: params.userAgent ?? null,
+    metadata: { portal: params.portal ?? "unknown", provider: "firebase" },
+  });
+
   return {
     signedCookieValue: signToken(token),
     emailVerified,
     expiresAt,
+    hasFactoryAccess,
+    isPlatformAdmin,
+    customerTier,
   };
 }
 

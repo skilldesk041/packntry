@@ -33,13 +33,121 @@ export const PORTAL_NAVIGATION: Record<PortalId, NavGroupConfig[]> = {
   customer: [
     {
       id: "customer-main",
-      label: "Customer Portal",
+      label: "Main",
       items: [
         {
           id: "customer-overview",
           label: "Overview",
           href: "/customer",
           iconName: "layout-dashboard",
+        },
+        {
+          id: "customer-products",
+          label: "Browse Products",
+          href: "/customer/products",
+          iconName: "package",
+        },
+        {
+          id: "customer-categories",
+          label: "Categories",
+          href: "/customer/categories",
+          iconName: "layers",
+        },
+        {
+          id: "customer-orders",
+          label: "My Orders",
+          href: "/customer/orders",
+          iconName: "package",
+        },
+        {
+          id: "customer-track",
+          label: "Track Orders",
+          href: "/customer/track",
+          iconName: "layers",
+        },
+      ],
+    },
+    {
+      id: "customer-shopping",
+      label: "Shopping",
+      items: [
+        {
+          id: "customer-cart",
+          label: "Shopping Cart",
+          href: "/customer/cart",
+          iconName: "credit-card",
+        },
+        {
+          id: "customer-wishlist",
+          label: "Wishlist",
+          href: "/customer/wishlist",
+          iconName: "package",
+        },
+        {
+          id: "customer-enquiries",
+          label: "Bulk Order Requests",
+          href: "/customer/enquiries",
+          iconName: "users",
+        },
+      ],
+    },
+    {
+      id: "customer-payments",
+      label: "Payments & Documents",
+      items: [
+        {
+          id: "customer-payments-history",
+          label: "Payment History",
+          href: "/customer/payments",
+          iconName: "credit-card",
+        },
+        {
+          id: "customer-invoices",
+          label: "Invoices",
+          href: "/customer/invoices",
+          iconName: "layers",
+        },
+        {
+          id: "customer-returns",
+          label: "Returns & Refunds",
+          href: "/customer/returns",
+          iconName: "shield",
+        },
+      ],
+    },
+    {
+      id: "customer-account",
+      label: "Account",
+      items: [
+        {
+          id: "customer-profile",
+          label: "My Profile",
+          href: "/customer/profile",
+          iconName: "users",
+        },
+        {
+          id: "customer-addresses",
+          label: "Saved Addresses",
+          href: "/customer/addresses",
+          iconName: "home",
+        },
+        {
+          id: "customer-notifications",
+          label: "Notifications",
+          href: "/customer/notifications",
+          iconName: "shield",
+        },
+      ],
+    },
+    {
+      id: "customer-support",
+      label: "Support",
+      items: [
+        {
+          id: "customer-support-tickets",
+          label: "Support Tickets",
+          href: "/customer/support",
+          iconName: "shield",
         },
       ],
     },

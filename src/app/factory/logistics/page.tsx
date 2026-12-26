@@ -48,7 +48,7 @@ const LOGISTICS_MODULES = [
   {
     href: "/factory/logistics/settings",
     label: "Shipping Settings",
-    desc: "Adapters & Phase 15 contracts",
+    desc: "Courier adapters & freight accounting",
   },
 ];
 

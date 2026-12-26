@@ -7,6 +7,7 @@ import { PERMISSION_CODES, ROLE_CODES, type PermissionCode } from "@/server/auth
 import { getFirebaseSessionFromHeaders } from "@/server/auth/firebase-session";
 import { getDb } from "@/server/db/client";
 import {
+  factoryEmployees,
   organizationMemberships,
   organizations,
   permissions,
@@ -201,6 +202,93 @@ export async function requirePlatformAdministrator(): Promise<AuthenticatedConte
     throw new AuthorizationError("Platform administrator privileges are required.");
   }
   return user;
+}
+
+export interface AuthorizedFactoryMembership {
+  membershipId: string;
+  organizationId: string;
+  organizationName: string;
+}
+
+export interface UserPortalAccess {
+  platformRoles: string[];
+  isPlatformAdmin: boolean;
+  customerTier: string | null;
+  hasFactoryAccess: boolean;
+  factoryMemberships: AuthorizedFactoryMembership[];
+}
+
+export const getUserPortalAccess = cache(async (userId: string): Promise<UserPortalAccess> => {
+  const db = getDb();
+  const [platformRoleRows, factoryRows] = await Promise.all([
+    db
+      .select({ code: roles.code })
+      .from(userPlatformRoles)
+      .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+      .where(eq(userPlatformRoles.userId, userId)),
+    db
+      .select({
+        membershipId: organizationMemberships.id,
+        organizationId: organizations.id,
+        organizationName: organizations.name,
+        orgStatus: organizations.status,
+        membershipStatus: organizationMemberships.status,
+        employmentStatus: factoryEmployees.employmentStatus,
+      })
+      .from(organizationMemberships)
+      .innerJoin(organizations, eq(organizationMemberships.organizationId, organizations.id))
+      .innerJoin(factoryEmployees, eq(factoryEmployees.membershipId, organizationMemberships.id))
+      .where(
+        and(
+          eq(organizationMemberships.userId, userId),
+          eq(organizations.organizationType, "packntry_internal")
+        )
+      ),
+  ]);
+
+  const platformRoles = platformRoleRows.map((r) => r.code);
+  const isPlatformAdmin =
+    platformRoles.includes(ROLE_CODES.SUPER_ADMIN) ||
+    platformRoles.includes(ROLE_CODES.PLATFORM_ADMIN);
+  const customerTier =
+    platformRoles.find(
+      (c) =>
+        c === ROLE_CODES.CUSTOMER_RETAIL ||
+        c === ROLE_CODES.CUSTOMER_BUSINESS ||
+        c === ROLE_CODES.CUSTOMER_DISTRIBUTOR
+    ) ?? null;
+
+  const factoryMemberships = factoryRows
+    .filter(
+      (r) =>
+        r.orgStatus === "active" &&
+        r.membershipStatus === "active" &&
+        r.employmentStatus === "active"
+    )
+    .map((r) => ({
+      membershipId: r.membershipId,
+      organizationId: r.organizationId,
+      organizationName: r.organizationName,
+    }));
+
+  return {
+    platformRoles,
+    isPlatformAdmin,
+    customerTier,
+    hasFactoryAccess: factoryMemberships.length > 0,
+    factoryMemberships,
+  };
+});
+
+export async function requireCustomerUser(): Promise<
+  AuthenticatedContext & { customerTier: string }
+> {
+  const user = await requireActiveUser();
+  const access = await getUserPortalAccess(user.userId);
+  return {
+    ...user,
+    customerTier: access.customerTier ?? ROLE_CODES.CUSTOMER_RETAIL,
+  };
 }
 
 export async function requireSuperAdminWithMfa(): Promise<AuthenticatedContext> {

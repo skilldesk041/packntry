@@ -77,7 +77,7 @@ async function PurchaseDashboardContent({ organizationId }: { organizationId: st
           <h1 className="text-xl font-semibold text-foreground">Procurement Overview</h1>
           <p className="text-sm text-muted-foreground">
             Commitments, inward goods receipts, and supplier invoices are tracked separately from
-            Phase 11 stock ledgers and Phase 15 accounts payable.
+            stock ledgers and accounts payable.
           </p>
         </div>
         <div className="flex gap-2">

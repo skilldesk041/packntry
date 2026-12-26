@@ -16,6 +16,8 @@ import {
   productPriceHistory,
   productVariants,
   products,
+  publicCategories,
+  publicProducts,
   taxMasters,
 } from "@/server/db/schema";
 import { withTransaction, type DatabaseTransaction } from "@/server/db/transaction";
@@ -290,6 +292,233 @@ export async function createProductWithDefaultVariant(input: z.infer<typeof prod
   });
   revalidatePath("/factory/products");
   return created;
+}
+
+function slugifyProduct(input: string): string {
+  const cleaned = input
+    .toLowerCase()
+    .trim()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+  return cleaned || `product-${Date.now()}`;
+}
+
+export async function ensureDefaultMeasurementUnits() {
+  const ctx = await requireFactoryContext(PERMISSION_CODES.FACTORY_PRODUCTS_CREATE);
+  const db = getDb();
+
+  const existing = await db
+    .select({ id: measurementUnits.id, code: measurementUnits.code })
+    .from(measurementUnits)
+    .where(eq(measurementUnits.organizationId, ctx.organizationId));
+
+  if (existing.length > 0) {
+    return existing;
+  }
+
+  const defaults: Array<{
+    code: string;
+    name: string;
+    dimension: "count" | "weight";
+    allowFractional: boolean;
+    decimalPlaces: number;
+  }> = [
+    { code: "PCS", name: "Pieces", dimension: "count", allowFractional: false, decimalPlaces: 0 },
+    { code: "PACK", name: "Pack", dimension: "count", allowFractional: false, decimalPlaces: 0 },
+    { code: "BOX", name: "Box", dimension: "count", allowFractional: false, decimalPlaces: 0 },
+    { code: "KG", name: "Kilogram", dimension: "weight", allowFractional: true, decimalPlaces: 3 },
+  ];
+
+  await db
+    .insert(measurementUnits)
+    .values(
+      defaults.map((u) => ({
+        organizationId: ctx.organizationId,
+        code: u.code,
+        name: u.name,
+        dimension: u.dimension,
+        conversionFactorToBase: "1",
+        allowFractional: u.allowFractional,
+        decimalPlaces: u.decimalPlaces,
+      }))
+    )
+    .onConflictDoNothing();
+
+  return db
+    .select({ id: measurementUnits.id, code: measurementUnits.code })
+    .from(measurementUnits)
+    .where(eq(measurementUnits.organizationId, ctx.organizationId));
+}
+
+export async function publishProductToWebsite(params: {
+  productId: string;
+  imageUrl?: string;
+  shortDescription?: string;
+}) {
+  const ctx = await requireFactoryContext(PERMISSION_CODES.FACTORY_PRODUCTS_CREATE);
+  const db = getDb();
+
+  const [product] = await db
+    .select({
+      id: products.id,
+      productCode: products.productCode,
+      name: products.name,
+      productType: products.productType,
+      categoryId: products.categoryId,
+      brand: products.brand,
+      description: products.description,
+      hsnSacCode: products.hsnSacCode,
+    })
+    .from(products)
+    .where(and(eq(products.id, params.productId), eq(products.organizationId, ctx.organizationId)))
+    .limit(1);
+
+  if (!product) {
+    throw new NotFoundError("Factory product not found.");
+  }
+
+  const [variant] = await db
+    .select({
+      sku: productVariants.sku,
+      retailPrice: productVariants.retailPrice,
+      variantName: productVariants.variantName,
+    })
+    .from(productVariants)
+    .where(
+      and(
+        eq(productVariants.productId, product.id),
+        eq(productVariants.organizationId, ctx.organizationId)
+      )
+    )
+    .limit(1);
+
+  let categoryName = "General Packaging";
+  let categorySlug = "general-packaging";
+  if (product.categoryId) {
+    const [cat] = await db
+      .select({ name: productCategories.name, code: productCategories.code })
+      .from(productCategories)
+      .where(eq(productCategories.id, product.categoryId))
+      .limit(1);
+    if (cat) {
+      categoryName = cat.name;
+      categorySlug = slugifyProduct(cat.name);
+    }
+  }
+
+  const [existingPubCat] = await db
+    .select({ id: publicCategories.id })
+    .from(publicCategories)
+    .where(eq(publicCategories.slug, categorySlug))
+    .limit(1);
+
+  let publicCategoryId = existingPubCat?.id;
+  if (!publicCategoryId) {
+    const [createdCat] = await db
+      .insert(publicCategories)
+      .values({
+        slug: categorySlug,
+        name: categoryName,
+        description: `${categoryName} manufactured by Packntry.`,
+        status: "published",
+      })
+      .returning({ id: publicCategories.id });
+    publicCategoryId = createdCat.id;
+  } else {
+    await db
+      .update(publicCategories)
+      .set({ status: "published", updatedAt: new Date() })
+      .where(eq(publicCategories.id, publicCategoryId));
+  }
+
+  const slug = slugifyProduct(`${product.name}-${product.productCode}`);
+  const descText =
+    product.description?.trim() ||
+    `${product.name} manufactured by Packntry with strict quality standards.`;
+  const shortDesc =
+    params.shortDescription?.trim() ||
+    (descText.length > 160 ? `${descText.slice(0, 157)}...` : descText);
+
+  const images =
+    params.imageUrl && params.imageUrl.trim().length > 0
+      ? [{ url: params.imageUrl.trim(), alt: product.name }]
+      : [];
+
+  const [existingPubProduct] = await db
+    .select({ id: publicProducts.id, images: publicProducts.images })
+    .from(publicProducts)
+    .where(eq(publicProducts.slug, slug))
+    .limit(1);
+
+  const specs: Array<{ label: string; value: string }> = [
+    { label: "Product Code", value: product.productCode },
+  ];
+  if (variant?.sku) specs.push({ label: "SKU", value: variant.sku });
+  if (product.hsnSacCode) specs.push({ label: "HSN / SAC", value: product.hsnSacCode });
+  if (product.brand) specs.push({ label: "Brand", value: product.brand });
+
+  let publicProductId: string;
+  if (existingPubProduct) {
+    publicProductId = existingPubProduct.id;
+    await db
+      .update(publicProducts)
+      .set({
+        categoryId: publicCategoryId,
+        name: product.name,
+        shortDescription: shortDesc,
+        description: descText,
+        specifications: specs,
+        materialInfo: product.brand ?? null,
+        images: images.length > 0 ? images : existingPubProduct.images,
+        publicPriceInr: variant?.retailPrice || null,
+        status: "published",
+        publishedAt: new Date(),
+        updatedAt: new Date(),
+      })
+      .where(eq(publicProducts.id, existingPubProduct.id));
+  } else {
+    const [inserted] = await db
+      .insert(publicProducts)
+      .values({
+        categoryId: publicCategoryId,
+        slug,
+        name: product.name,
+        shortDescription: shortDesc,
+        description: descText,
+        specifications: specs,
+        materialInfo: product.brand ?? null,
+        images,
+        variants: variant?.variantName ? [variant.variantName] : ["Default"],
+        publicPriceInr: variant?.retailPrice || null,
+        status: "published",
+        publishedAt: new Date(),
+      })
+      .returning({ id: publicProducts.id });
+    publicProductId = inserted.id;
+  }
+
+  await db
+    .update(products)
+    .set({ publicCatalogueEligible: true, status: "active", updatedAt: new Date() })
+    .where(and(eq(products.id, product.id), eq(products.organizationId, ctx.organizationId)));
+
+  await recordSecurityEvent({
+    eventType: "factory.product.published_public",
+    actorUserId: ctx.user.userId,
+    organizationId: ctx.organizationId,
+    targetId: product.id,
+    outcome: "success",
+    metadata: { slug, publicProductId },
+  });
+
+  revalidatePath("/");
+  revalidatePath("/products");
+  revalidatePath(`/products/${slug}`);
+  revalidatePath("/su/products");
+  revalidatePath("/factory/products");
+  revalidatePath(`/factory/products/${product.id}`);
+
+  return { publicProductId, slug };
 }
 
 export async function archiveProduct(productId: string) {
