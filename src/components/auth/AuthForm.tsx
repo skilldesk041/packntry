@@ -32,6 +32,7 @@ export interface AuthFormProps {
   portalBadge: string;
   subtitle: string;
   redirectTo: string;
+  portalScope?: "customer" | "factory" | "saas";
   alternateLink?: {
     href: string;
     label: string;
@@ -51,6 +52,7 @@ export function AuthForm({
   portalBadge,
   subtitle,
   redirectTo,
+  portalScope: portalScopeProp,
   alternateLink,
   showForgotPassword = true,
 }: AuthFormProps) {
@@ -73,15 +75,16 @@ export function AuthForm({
 
   const isAdmin = redirectTo === "/su";
   const showPortalSwitcher = mode === "login" && !isAdmin;
-  const isGooglePortal = redirectTo === "/customer" || redirectTo === "/factory";
   const portalScope: "customer" | "factory" | "saas" | undefined =
-    redirectTo === "/customer"
+    portalScopeProp ??
+    (redirectTo === "/customer"
       ? "customer"
       : redirectTo === "/factory"
         ? "factory"
         : redirectTo === "/saas"
           ? "saas"
-          : undefined;
+          : undefined);
+  const isGooglePortal = portalScope === "customer" || portalScope === "factory";
 
   const establishFirebaseSession = useCallback(
     async (fbUser: FirebaseUser, intent: "login" | "customer_register" = "login") => {
@@ -237,7 +240,7 @@ export function AuthForm({
         return;
       }
       const useFirebasePortal =
-        (redirectTo === "/customer" || redirectTo === "/factory" || redirectTo === "/saas") &&
+        (portalScope === "customer" || portalScope === "factory" || portalScope === "saas") &&
         isFirebaseConfigured();
 
       if (useFirebasePortal) {
@@ -269,7 +272,7 @@ export function AuthForm({
             }
             await establishFirebaseSession(
               cred.user,
-              redirectTo === "/customer" ? "customer_register" : "login"
+              portalScope === "customer" ? "customer_register" : "login"
             );
             return;
           }

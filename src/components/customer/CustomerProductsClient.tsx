@@ -1,12 +1,13 @@
 "use client";
 
-import { Check, Heart, Package, Search, ShoppingCart } from "lucide-react";
+import { Check, Heart, Search, ShoppingCart } from "lucide-react";
 import Link from "next/link";
 import { useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { Input } from "@/components/forms/Input";
+import { ProductImage } from "@/components/shared/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatINR } from "@/lib/utils";
@@ -187,13 +188,12 @@ export function CustomerProductsClient({ products }: { products: CustomerProduct
 
             return (
               <Card key={p.id} className="flex h-full flex-col overflow-hidden">
-                <div className="relative flex h-40 items-center justify-center bg-muted-surface">
-                  {p.imageUrl ? (
-                    // eslint-disable-next-line @next/next/no-img-element
-                    <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" />
-                  ) : (
-                    <Package className="h-10 w-10 text-muted-foreground/60" aria-hidden="true" />
-                  )}
+                <div className="relative flex h-40 items-center justify-center overflow-hidden bg-muted-surface">
+                  <ProductImage
+                    src={p.imageUrl}
+                    alt={p.name}
+                    sizes="(max-width: 640px) 100vw, 320px"
+                  />
                   <button
                     type="button"
                     onClick={() => handleToggleWishlist(p.id)}

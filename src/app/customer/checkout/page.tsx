@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { CustomerCheckoutClient } from "@/components/customer/CustomerCheckoutClient";
+import { getCustomerSavedAddresses } from "@/modules/commerce/customer-portal-service";
 import { getSession } from "@/server/auth/guards";
 import { getRazorpayPublicSummary } from "@/server/payments/razorpay-config";
 
@@ -17,7 +18,10 @@ async function CustomerCheckoutContent() {
     redirect("/auth/verify-email?next=%2Fcustomer%2Fcheckout");
   }
 
-  const rzp = await getRazorpayPublicSummary();
+  const [rzp, savedAddresses] = await Promise.all([
+    getRazorpayPublicSummary(),
+    getCustomerSavedAddresses(session.userId),
+  ]);
 
   return (
     <CustomerCheckoutClient
@@ -25,6 +29,19 @@ async function CustomerCheckoutContent() {
       userEmail={session.email}
       razorpayReady={rzp.enabled && rzp.configured}
       razorpayMode={rzp.mode}
+      savedAddresses={savedAddresses.map((a) => ({
+        id: a.id,
+        label: a.label,
+        recipientName: a.recipientName,
+        phone: a.phone,
+        addressLine1: a.addressLine1,
+        addressLine2: a.addressLine2,
+        landmark: a.landmark,
+        city: a.city,
+        state: a.state,
+        pincode: a.pincode,
+        isDefault: a.isDefault,
+      }))}
     />
   );
 }

@@ -295,6 +295,12 @@ export function PublicLayout({
             </p>
             <div className="flex flex-wrap items-center justify-center gap-5">
               <Link
+                href="/download"
+                className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
+              >
+                <span>Download App</span>
+              </Link>
+              <Link
                 href="/privacy"
                 className="inline-flex items-center gap-1.5 transition-colors hover:text-white"
               >
