@@ -23,24 +23,19 @@ import { CopyrightYear } from "@/components/layout/CopyrightYear";
 import { PublicHeader } from "@/components/layout/PublicHeader";
 import { ScrollProgressBar } from "@/components/motion/MotionPrimitives";
 import { FloatingNavbar } from "@/components/ui/floating-navbar";
-import { getMobileFloatingDockEnabled } from "@/modules/platform/ui-settings.server";
 import { APP_IDENTITY } from "@/config/app";
 import type { PublicCategorySummary } from "@/modules/commerce/public-catalogue";
-
-async function ConditionalFloatingNavbar() {
-  const enabled = await getMobileFloatingDockEnabled();
-  if (!enabled) return null;
-  return <FloatingNavbar />;
-}
 
 export function PublicLayout({
   children,
   categories = [],
   contactSettings = null,
+  showMobileFloatingDock = false,
 }: {
   children: ReactNode;
   categories?: PublicCategorySummary[];
   contactSettings?: Record<string, unknown> | null;
+  showMobileFloatingDock?: boolean;
 }) {
   const phone = typeof contactSettings?.phone === "string" ? contactSettings.phone.trim() : "";
   const email = typeof contactSettings?.email === "string" ? contactSettings.email.trim() : "";
@@ -317,9 +312,11 @@ export function PublicLayout({
           </div>
         </div>
       </footer>
-      <Suspense fallback={null}>
-        <ConditionalFloatingNavbar />
-      </Suspense>
+      {showMobileFloatingDock && (
+        <Suspense fallback={null}>
+          <FloatingNavbar />
+        </Suspense>
+      )}
     </div>
   );
 }
