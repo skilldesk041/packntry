@@ -9,6 +9,7 @@ import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { getClientCustomerSession } from "@/lib/customer-session-client";
 import { formatINR } from "@/lib/utils";
 
 export function CustomerCartClient() {
@@ -21,8 +22,8 @@ export function CustomerCartClient() {
   async function handleProceedToCheckout() {
     setCheckingAuth(true);
     try {
-      const res = await fetch("/api/customer/profile", { cache: "no-store" });
-      if (res.ok) {
+      const state = await getClientCustomerSession({ force: true });
+      if (state.authenticated) {
         router.push("/customer/checkout");
         return;
       }

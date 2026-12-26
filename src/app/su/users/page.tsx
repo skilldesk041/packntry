@@ -1,41 +1,72 @@
 import type { Metadata } from "next";
-import { EmptyState } from "@/components/feedback/Feedback";
+import { Suspense } from "react";
 import { SuperAdminShell } from "@/components/su/SuperAdminShell";
 import { UsersManagementClient } from "@/components/su/UsersManagementClient";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { listPlatformUsers } from "@/modules/platform/admin-service";
 
 export const metadata: Metadata = {
-  title: "Users — Super Admin",
+  title: "Users Management — Super Admin",
   robots: { index: false, follow: false },
 };
 
-async function UsersContent() {
-  const result = await listPlatformUsers();
+type UsersSearchParams = {
+  search?: string;
+  status?: string;
+  role?: string;
+  verified?: string;
+  sort?: string;
+  page?: string;
+  pageSize?: string;
+};
+
+async function UsersContent({
+  searchParamsPromise,
+}: {
+  searchParamsPromise: Promise<UsersSearchParams>;
+}) {
+  const raw = await searchParamsPromise;
+  const page = Math.max(1, Number(raw.page ?? 1) || 1);
+  const pageSize = [10, 25, 50, 100].includes(Number(raw.pageSize)) ? Number(raw.pageSize) : 10;
+
+  const result = await listPlatformUsers({
+    search: raw.search,
+    status: raw.status,
+    role: raw.role,
+    verified: raw.verified,
+    sort: raw.sort ?? "newest",
+    page,
+    pageSize,
+  });
 
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Platform Users</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {result.items.length === 0 ? (
-          <EmptyState
-            title="No Users Found"
-            description="Registered platform users will appear here once created in PostgreSQL."
-          />
-        ) : (
-          <UsersManagementClient users={result.items} />
-        )}
-      </CardContent>
-    </Card>
+    <UsersManagementClient
+      users={result.items.map((u) => ({
+        ...u,
+        createdAt: u.createdAt.toISOString(),
+      }))}
+      totalCount={result.totalCount}
+      page={page}
+      pageSize={pageSize}
+      hasNextPage={result.hasNextPage}
+      stats={result.stats}
+      search={raw.search ?? ""}
+      status={raw.status ?? ""}
+      role={raw.role ?? ""}
+      sort={raw.sort ?? "newest"}
+    />
   );
 }
 
-export default function SuperAdminUsersPage() {
+export default function SuperAdminUsersPage({
+  searchParams,
+}: {
+  searchParams: Promise<UsersSearchParams>;
+}) {
   return (
     <SuperAdminShell pageTitle="Users">
-      <UsersContent />
+      <Suspense fallback={<div className="h-64 animate-pulse rounded-xl bg-muted-surface" />}>
+        <UsersContent searchParamsPromise={searchParams} />
+      </Suspense>
     </SuperAdminShell>
   );
 }

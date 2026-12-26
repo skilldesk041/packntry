@@ -27,6 +27,7 @@ import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { createPortal } from "react-dom";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { ProductImage } from "@/components/shared/ProductImage";
+import { getClientCustomerSession } from "@/lib/customer-session-client";
 import { APP_IDENTITY } from "@/config/app";
 import { cn, formatINR } from "@/lib/utils";
 import type {
@@ -225,30 +226,20 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
   const headerRef = useRef<HTMLElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
-  // Fetch authenticated customer profile once (non-blocking, gracefully stays guest on 401)
+  // Fetch lightweight session state once (HTTP 200 for guests — zero 401 console spam)
   useEffect(() => {
     let cancelled = false;
-    const controller = new AbortController();
-    fetch("/api/customer/profile", { cache: "no-store", signal: controller.signal })
-      .then(async (res) => {
-        if (!res.ok) return null;
-        const json = (await res.json()) as {
-          data?: { fullName?: string | null; email?: string | null } | null;
-        };
-        const fullName = json.data?.fullName?.trim() || "";
-        const email = json.data?.email?.trim() || "";
-        if (!fullName && !email) return null;
-        return { name: fullName || email.split("@")[0] || "Account", email };
-      })
-      .then((user) => {
-        if (!cancelled) setCustomerUser(user);
+    getClientCustomerSession()
+      .then((state) => {
+        if (!cancelled) {
+          setCustomerUser(state.authenticated ? state.user : null);
+        }
       })
       .catch(() => {
         // guest or aborted
       });
     return () => {
       cancelled = true;
-      controller.abort();
     };
   }, []);
 

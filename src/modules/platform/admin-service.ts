@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, inArray, ne, or, sql } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getServerEnv } from "@/config/env";
 import { recordSecurityEvent } from "@/server/auth/audit";
@@ -160,43 +160,177 @@ export async function getSuperAdminOverview() {
   };
 }
 
+export interface PlatformUserStats {
+  totalUsers: number;
+  activeUsers: number;
+  pendingApproval: number;
+  newThisMonth: number;
+  suspendedUsers: number;
+  verifiedUsers: number;
+}
+
 export async function listPlatformUsers(params?: {
   search?: string;
   status?: string;
+  role?: string;
+  verified?: string;
+  sort?: string;
   page?: number;
   pageSize?: number;
-}) {
-  if (!hasDb()) return { items: [], hasNextPage: false };
+}): Promise<{
+  items: Array<{
+    id: string;
+    email: string;
+    displayName: string | null;
+    status: string;
+    emailVerified: boolean;
+    twoFactorEnabled: boolean;
+    createdAt: Date;
+    roles: string[];
+  }>;
+  totalCount: number;
+  hasNextPage: boolean;
+  stats: PlatformUserStats;
+}> {
+  const emptyStats: PlatformUserStats = {
+    totalUsers: 0,
+    activeUsers: 0,
+    pendingApproval: 0,
+    newThisMonth: 0,
+    suspendedUsers: 0,
+    verifiedUsers: 0,
+  };
+  if (!hasDb()) return { items: [], totalCount: 0, hasNextPage: false, stats: emptyStats };
   const page = Math.max(1, params?.page ?? 1);
-  const pageSize = Math.min(50, Math.max(1, params?.pageSize ?? 25));
+  const pageSize = Math.min(100, Math.max(1, params?.pageSize ?? 10));
   const db = getDb();
 
+  const monthStart = new Date();
+  monthStart.setDate(1);
+  monthStart.setHours(0, 0, 0, 0);
+
   const conditions = [];
-  if (params?.status)
+  if (params?.status && ["active", "suspended", "pending", "deactivated"].includes(params.status)) {
     conditions.push(
       eq(users.status, params.status as "active" | "suspended" | "pending" | "deactivated")
     );
+  }
+  if (params?.verified === "yes") {
+    conditions.push(eq(users.emailVerified, true));
+  } else if (params?.verified === "no") {
+    conditions.push(eq(users.emailVerified, false));
+  }
   if (params?.search) {
-    const p = `%${params.search}%`;
-    const cond = or(ilike(users.email, p), ilike(users.displayName, p));
+    const p = `%${params.search.trim()}%`;
+    const cond = or(
+      ilike(users.email, p),
+      ilike(users.displayName, p),
+      sql`${users.id}::text ILIKE ${p}`
+    );
     if (cond) conditions.push(cond);
   }
 
-  const rows = await db
-    .select({
-      id: users.id,
-      email: users.email,
-      displayName: users.displayName,
-      status: users.status,
-      emailVerified: users.emailVerified,
-      twoFactorEnabled: users.twoFactorEnabled,
-      createdAt: users.createdAt,
-    })
-    .from(users)
-    .where(conditions.length ? and(...conditions) : undefined)
-    .orderBy(desc(users.createdAt))
-    .limit(pageSize + 1)
-    .offset((page - 1) * pageSize);
+  if (params?.role) {
+    const [platformMatches, factoryMatches] = await Promise.all([
+      db
+        .select({ userId: userPlatformRoles.userId })
+        .from(userPlatformRoles)
+        .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+        .where(eq(roles.code, params.role)),
+      db
+        .select({ userId: organizationMemberships.userId })
+        .from(organizationMemberships)
+        .innerJoin(organizations, eq(organizationMemberships.organizationId, organizations.id))
+        .innerJoin(factoryEmployees, eq(factoryEmployees.membershipId, organizationMemberships.id))
+        .innerJoin(membershipRoles, eq(membershipRoles.membershipId, organizationMemberships.id))
+        .innerJoin(roles, eq(membershipRoles.roleId, roles.id))
+        .where(
+          and(
+            eq(roles.code, params.role),
+            eq(organizations.organizationType, "packntry_internal"),
+            eq(organizationMemberships.status, "active"),
+            eq(factoryEmployees.employmentStatus, "active")
+          )
+        ),
+    ]);
+    const matchingIds = Array.from(
+      new Set([...platformMatches.map((r) => r.userId), ...factoryMatches.map((r) => r.userId)])
+    );
+    if (matchingIds.length === 0) {
+      const [statsRow] = await db
+        .select({
+          totalUsers: count(),
+          activeUsers: sql<number>`count(*) filter (where ${users.status} = 'active')`,
+          pendingApproval: sql<number>`count(*) filter (where ${users.status} = 'pending')`,
+          suspendedUsers: sql<number>`count(*) filter (where ${users.status} = 'suspended')`,
+          verifiedUsers: sql<number>`count(*) filter (where ${users.emailVerified} = true)`,
+        })
+        .from(users);
+      const [newMonthRow] = await db
+        .select({ total: count() })
+        .from(users)
+        .where(gte(users.createdAt, monthStart));
+      return {
+        items: [],
+        totalCount: 0,
+        hasNextPage: false,
+        stats: {
+          totalUsers: Number(statsRow?.totalUsers ?? 0),
+          activeUsers: Number(statsRow?.activeUsers ?? 0),
+          pendingApproval: Number(statsRow?.pendingApproval ?? 0),
+          newThisMonth: Number(newMonthRow?.total ?? 0),
+          suspendedUsers: Number(statsRow?.suspendedUsers ?? 0),
+          verifiedUsers: Number(statsRow?.verifiedUsers ?? 0),
+        },
+      };
+    }
+    conditions.push(inArray(users.id, matchingIds));
+  }
+
+  const orderByClause = (() => {
+    switch (params?.sort) {
+      case "oldest":
+        return asc(users.createdAt);
+      case "name_asc":
+        return asc(users.displayName);
+      case "name_desc":
+        return desc(users.displayName);
+      case "newest":
+      default:
+        return desc(users.createdAt);
+    }
+  })();
+
+  const whereClause = conditions.length ? and(...conditions) : undefined;
+
+  const [rows, countRows, statsRows, newMonthRows] = await Promise.all([
+    db
+      .select({
+        id: users.id,
+        email: users.email,
+        displayName: users.displayName,
+        status: users.status,
+        emailVerified: users.emailVerified,
+        twoFactorEnabled: users.twoFactorEnabled,
+        createdAt: users.createdAt,
+      })
+      .from(users)
+      .where(whereClause)
+      .orderBy(orderByClause)
+      .limit(pageSize + 1)
+      .offset((page - 1) * pageSize),
+    db.select({ total: count() }).from(users).where(whereClause),
+    db
+      .select({
+        totalUsers: count(),
+        activeUsers: sql<number>`count(*) filter (where ${users.status} = 'active')`,
+        pendingApproval: sql<number>`count(*) filter (where ${users.status} = 'pending')`,
+        suspendedUsers: sql<number>`count(*) filter (where ${users.status} = 'suspended')`,
+        verifiedUsers: sql<number>`count(*) filter (where ${users.emailVerified} = true)`,
+      })
+      .from(users),
+    db.select({ total: count() }).from(users).where(gte(users.createdAt, monthStart)),
+  ]);
 
   const pageRows = rows.slice(0, pageSize);
   const userIds = pageRows.map((u) => u.id);
@@ -242,12 +376,22 @@ export async function listPlatformUsers(params?: {
     }
   }
 
+  const s = statsRows[0];
   return {
     items: pageRows.map((u) => ({
       ...u,
       roles: Array.from(rolesByUser.get(u.id) ?? []),
     })),
+    totalCount: Number(countRows[0]?.total ?? 0),
     hasNextPage: rows.length > pageSize,
+    stats: {
+      totalUsers: Number(s?.totalUsers ?? 0),
+      activeUsers: Number(s?.activeUsers ?? 0),
+      pendingApproval: Number(s?.pendingApproval ?? 0),
+      newThisMonth: Number(newMonthRows[0]?.total ?? 0),
+      suspendedUsers: Number(s?.suspendedUsers ?? 0),
+      verifiedUsers: Number(s?.verifiedUsers ?? 0),
+    },
   };
 }
 
@@ -341,6 +485,92 @@ export async function revokeUserSession(sessionId: string) {
     actorUserId: actor.userId,
     targetId: sessionId,
     outcome: "success",
+  });
+}
+
+export async function revokeAllUserSessions(userId: string, reason?: string) {
+  const actor = await requireSuperAdminWithMfa();
+  const db = getDb();
+  const deleted = await db
+    .delete(sessions)
+    .where(eq(sessions.userId, userId))
+    .returning({ id: sessions.id });
+  await recordSecurityEvent({
+    eventType: "admin.user.sessions_revoked",
+    actorUserId: actor.userId,
+    targetId: userId,
+    outcome: "success",
+    metadata: { count: deleted.length, ...(reason ? { reason } : {}) },
+  });
+  return { revokedCount: deleted.length };
+}
+
+export async function updatePlatformUserProfile(input: {
+  userId: string;
+  displayName?: string;
+  email?: string;
+  status?: "active" | "suspended" | "pending" | "deactivated";
+  emailVerified?: boolean;
+  reason?: string;
+}) {
+  const actor = await requireSuperAdminWithMfa();
+  const db = getDb();
+
+  const [existing] = await db
+    .select({
+      id: users.id,
+      email: users.email,
+      displayName: users.displayName,
+      status: users.status,
+      emailVerified: users.emailVerified,
+    })
+    .from(users)
+    .where(eq(users.id, input.userId))
+    .limit(1);
+
+  if (!existing) throw new NotFoundError("User not found.");
+
+  if (input.email && input.email.toLowerCase() !== existing.email.toLowerCase()) {
+    const [dup] = await db
+      .select({ id: users.id })
+      .from(users)
+      .where(and(eq(users.email, input.email.toLowerCase()), ne(users.id, input.userId)))
+      .limit(1);
+    if (dup) throw new ValidationError("Another account already uses this email address.");
+  }
+
+  if (input.status && input.status !== "active" && input.status !== existing.status) {
+    const superAdmins = await db
+      .select({ userId: userPlatformRoles.userId })
+      .from(userPlatformRoles)
+      .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+      .innerJoin(users, eq(userPlatformRoles.userId, users.id))
+      .where(and(eq(roles.code, ROLE_CODES.SUPER_ADMIN), eq(users.status, "active")));
+    if (superAdmins.length <= 1 && superAdmins.some((a) => a.userId === input.userId)) {
+      throw new ValidationError("Cannot deactivate or suspend the final active Super Admin.");
+    }
+  }
+
+  const updates: Partial<typeof users.$inferInsert> = { updatedAt: new Date() };
+  if (input.displayName !== undefined) updates.displayName = input.displayName.trim() || null;
+  if (input.email !== undefined) updates.email = input.email.trim().toLowerCase();
+  if (input.status !== undefined) updates.status = input.status;
+  if (input.emailVerified !== undefined) updates.emailVerified = input.emailVerified;
+
+  await db.update(users).set(updates).where(eq(users.id, input.userId));
+  if (input.status === "suspended" || input.status === "deactivated") {
+    await db.delete(sessions).where(eq(sessions.userId, input.userId));
+  }
+
+  await recordSecurityEvent({
+    eventType: "admin.user.updated",
+    actorUserId: actor.userId,
+    targetId: input.userId,
+    outcome: "success",
+    metadata: {
+      changedFields: Object.keys(updates).filter((k) => k !== "updatedAt"),
+      ...(input.reason ? { reason: input.reason } : {}),
+    },
   });
 }
 

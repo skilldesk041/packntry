@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useSyncExternalStore, type ReactNode } from "react";
+import { getClientCustomerSession } from "@/lib/customer-session-client";
 
 type AuthVisibilityState = "unknown" | "guest" | "authenticated";
 
@@ -28,27 +29,9 @@ function getServerSnapshot(): AuthVisibilityState {
   return "unknown";
 }
 
-async function checkAnyAuthenticatedSession(signal: AbortSignal): Promise<boolean> {
-  const [profileRes, sessionRes] = await Promise.allSettled([
-    fetch("/api/customer/profile", { cache: "no-store", signal }),
-    fetch("/api/auth/get-session", { cache: "no-store", signal }),
-  ]);
-
-  if (profileRes.status === "fulfilled" && profileRes.value.ok) {
-    return true;
-  }
-
-  if (sessionRes.status === "fulfilled" && sessionRes.value.ok) {
-    const data = (await sessionRes.value.json().catch(() => null)) as {
-      session?: unknown;
-      user?: unknown;
-    } | null;
-    if (Boolean(data?.session || data?.user)) {
-      return true;
-    }
-  }
-
-  return false;
+async function checkAnyAuthenticatedSession(): Promise<boolean> {
+  const state = await getClientCustomerSession();
+  return state.authenticated;
 }
 
 /**
@@ -62,9 +45,8 @@ export function GuestOnlyFooter({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let cancelled = false;
-    const controller = new AbortController();
 
-    checkAnyAuthenticatedSession(controller.signal)
+    checkAnyAuthenticatedSession()
       .then((loggedIn) => {
         if (!cancelled) {
           setAuthState(loggedIn ? "authenticated" : "guest");
@@ -78,7 +60,6 @@ export function GuestOnlyFooter({ children }: { children: ReactNode }) {
 
     return () => {
       cancelled = true;
-      controller.abort();
     };
   }, []);
 
