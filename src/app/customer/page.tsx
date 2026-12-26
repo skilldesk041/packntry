@@ -16,6 +16,7 @@ import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
 import { EmptyState, InlineAlert } from "@/components/feedback/Feedback";
+import { ProductImage } from "@/components/shared/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle, StatCard } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
@@ -340,13 +341,13 @@ async function CustomerDashboardContent() {
                     href="/customer/products"
                     className="group flex flex-col overflow-hidden rounded-[var(--radius-md)] border border-border bg-surface transition-colors hover:border-brand-primary/40"
                   >
-                    <div className="flex h-32 items-center justify-center bg-muted-surface">
-                      {p.imageUrl ? (
-                        // eslint-disable-next-line @next/next/no-img-element
-                        <img src={p.imageUrl} alt={p.name} className="h-full w-full object-cover" />
-                      ) : (
-                        <Package className="h-8 w-8 text-muted-foreground/50" aria-hidden="true" />
-                      )}
+                    <div className="relative flex h-32 items-center justify-center overflow-hidden bg-muted-surface">
+                      <ProductImage
+                        src={p.imageUrl}
+                        alt={p.name}
+                        sizes="(max-width: 640px) 100vw, 320px"
+                        iconClassName="h-8 w-8"
+                      />
                     </div>
                     <div className="flex flex-1 flex-col justify-between gap-2 p-3.5">
                       <div>

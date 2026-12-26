@@ -12,8 +12,9 @@ export default function CustomerLoginPage() {
       mode="login"
       portalBadge="Customer Portal"
       portalTitle="Sign in to Packntry Customer Portal"
-      subtitle="Access your enquiries, orders, invoices, and delivery tracking."
-      redirectTo="/customer"
+      subtitle="Sign in to browse products, manage your cart, track orders, and access wholesale quotes."
+      redirectTo="/"
+      portalScope="customer"
       alternateLink={{ href: "/customer/register", label: "Create customer account" }}
     />
   );

@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import Link from "next/link";
+import { CustomerCartClient } from "@/components/customer/CustomerCartClient";
 import { PublicLayout } from "@/components/layout/PublicLayout";
 
 export const metadata: Metadata = {
@@ -11,28 +11,16 @@ export const metadata: Metadata = {
 export default function CartPage() {
   return (
     <PublicLayout>
-      <div className="mx-auto w-full max-w-4xl px-4 py-12 sm:px-6 lg:px-8 space-y-6">
-        <h1 className="font-display text-3xl font-bold text-foreground">Shopping Cart</h1>
-        <div className="rounded-xl border border-border bg-surface p-8 text-center space-y-4">
-          <p className="text-sm text-muted-foreground">
-            Browse our published retail and wholesale packaging catalogue to add products or request
-            a bulk quotation.
+      <div className="mx-auto w-full max-w-[var(--public-max-width)] space-y-6 px-4 py-8 sm:px-6 lg:py-10">
+        <div>
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+            My Shopping Cart
+          </h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Review your items and quantities before proceeding to secure checkout.
           </p>
-          <div className="flex flex-wrap justify-center gap-3">
-            <Link
-              href="/products"
-              className="rounded-lg bg-primary px-5 py-2.5 text-sm font-semibold text-white hover:bg-primary/90"
-            >
-              Browse Products
-            </Link>
-            <Link
-              href="/checkout"
-              className="rounded-lg border border-border px-5 py-2.5 text-sm font-semibold text-foreground hover:bg-muted/40"
-            >
-              Proceed to Checkout
-            </Link>
-          </div>
         </div>
+        <CustomerCartClient />
       </div>
     </PublicLayout>
   );

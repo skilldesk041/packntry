@@ -22,6 +22,7 @@ import Link from "next/link";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { RevealOnScroll } from "@/components/motion/MotionPrimitives";
 import { FAQAccordion, type FaqItem } from "@/components/public/FAQAccordion";
+import { ProductImage } from "@/components/shared/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { CalendlyCarousel, type CarouselItem } from "@/components/ui/connected-carousel";
 import type {
@@ -480,19 +481,12 @@ export function FeaturedProductsSection({ products }: { products: PublicProductS
                 className="group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-background transition-[border-color,box-shadow] duration-200 hover:border-brand-primary hover:shadow-md"
               >
                 <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted-surface">
-                  {firstImage ? (
-                    <Image
-                      src={firstImage.url}
-                      alt={firstImage.alt || product.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 400px"
-                      className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
-                    />
-                  ) : (
-                    <div className="flex h-full items-center justify-center text-muted-foreground">
-                      <Package className="h-10 w-10" aria-hidden="true" />
-                    </div>
-                  )}
+                  <ProductImage
+                    src={firstImage?.url}
+                    alt={firstImage?.alt || product.name}
+                    sizes="(max-width: 768px) 100vw, 400px"
+                    className="transition-transform duration-200 group-hover:scale-[1.04]"
+                  />
                 </div>
                 <div className="flex flex-1 flex-col justify-between p-5">
                   <div>

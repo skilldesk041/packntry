@@ -67,7 +67,11 @@ export function PersistentPortalFrame({
     <PortalLayout
       portalName={portalName}
       pageTitle={pageTitle}
-      breadcrumbs={[{ label: portalName, href: portalHref }, { label: pageTitle }]}
+      breadcrumbs={
+        pageTitle === portalName
+          ? [{ label: portalName }]
+          : [{ label: portalName, href: portalHref }, { label: pageTitle }]
+      }
       navGroups={navGroups}
       userEmail={userEmail}
       unlockedHrefs={unlockedHrefs}

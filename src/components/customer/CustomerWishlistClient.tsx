@@ -1,10 +1,11 @@
 "use client";
 
-import { Package, ShoppingCart, Trash2 } from "lucide-react";
+import { ShoppingCart, Trash2 } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { EmptyState } from "@/components/feedback/Feedback";
+import { ProductImage } from "@/components/shared/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatINR } from "@/lib/utils";
@@ -72,13 +73,13 @@ export function CustomerWishlistClient({ initialItems }: { initialItems: Wishlis
         const hasPrice = Number.isFinite(price) && price > 0;
         return (
           <Card key={item.wishlistId} className="flex flex-col overflow-hidden">
-            <div className="flex h-36 items-center justify-center bg-muted-surface">
-              {item.imageUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
-                <img src={item.imageUrl} alt={item.name} className="h-full w-full object-cover" />
-              ) : (
-                <Package className="h-8 w-8 text-muted-foreground/60" aria-hidden="true" />
-              )}
+            <div className="relative flex h-36 items-center justify-center overflow-hidden bg-muted-surface">
+              <ProductImage
+                src={item.imageUrl}
+                alt={item.name}
+                sizes="(max-width: 640px) 100vw, 320px"
+                iconClassName="h-8 w-8"
+              />
             </div>
             <CardHeader className="pb-2">
               <p className="text-[11px] font-semibold uppercase tracking-wider text-brand-primary">
