@@ -310,39 +310,64 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
             </button>
 
             {locationOpen && (
-              <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-lg border border-[#E2E8E5] bg-white p-4 shadow-lg">
-                <p className="text-xs font-semibold text-[#101828]">Delivery PIN Code</p>
-                <p className="mt-0.5 text-[11px] text-[#667085]">
-                  Save your PIN code for faster checkout. Serviceability is confirmed at checkout.
-                </p>
-                <form onSubmit={handleSavePin} className="mt-3 flex gap-2">
-                  <input
-                    type="text"
-                    inputMode="numeric"
-                    maxLength={6}
-                    value={pinDraft}
-                    onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="e.g. 224234"
-                    aria-label="6-digit Indian PIN code"
-                    className="h-9 flex-1 rounded-md border border-[#E2E8E5] px-2.5 text-sm text-[#101828] focus:border-[#075532] focus:outline-none"
-                  />
-                  <button
-                    type="submit"
-                    className="h-9 rounded-md bg-[#075532] px-3 text-xs font-semibold text-white hover:bg-[#086B3E]"
-                  >
-                    Save
-                  </button>
-                </form>
-                {pinError ? <p className="mt-1.5 text-[11px] text-rose-600">{pinError}</p> : null}
-                {savedPin ? (
-                  <button
-                    type="button"
-                    onClick={handleClearPin}
-                    className="mt-2.5 text-[11px] font-medium text-[#667085] hover:text-[#101828] hover:underline"
-                  >
-                    Clear saved PIN code
-                  </button>
-                ) : null}
+              <div
+                className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/35 p-4 backdrop-blur-[3px] transition-opacity duration-200"
+                onClick={() => setLocationOpen(false)}
+              >
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Delivery PIN code"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl border border-[#E2E8E5] bg-white p-5 shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
+                >
+                  <div className="flex items-start justify-between gap-3">
+                    <div>
+                      <p className="text-sm font-bold text-[#101828]">Delivery PIN Code</p>
+                      <p className="mt-0.5 text-xs text-[#667085]">
+                        Save your PIN code for faster checkout. Serviceability is confirmed at
+                        checkout.
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      aria-label="Close delivery PIN popup"
+                      onClick={() => setLocationOpen(false)}
+                      className="rounded-full p-1 text-[#667085] hover:bg-[#F6F8F7] hover:text-[#101828]"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <form onSubmit={handleSavePin} className="mt-4 flex gap-2">
+                    <input
+                      type="text"
+                      inputMode="numeric"
+                      maxLength={6}
+                      value={pinDraft}
+                      onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                      placeholder="e.g. 224234"
+                      aria-label="6-digit Indian PIN code"
+                      autoFocus
+                      className="h-10 flex-1 rounded-lg border border-[#E2E8E5] px-3 text-sm text-[#101828] focus:border-[#075532] focus:outline-none"
+                    />
+                    <button
+                      type="submit"
+                      className="h-10 rounded-lg bg-[#075532] px-4 text-xs font-semibold text-white hover:bg-[#086B3E]"
+                    >
+                      Save
+                    </button>
+                  </form>
+                  {pinError ? <p className="mt-2 text-xs text-rose-600">{pinError}</p> : null}
+                  {savedPin ? (
+                    <button
+                      type="button"
+                      onClick={handleClearPin}
+                      className="mt-3 text-xs font-medium text-[#667085] hover:text-[#101828] hover:underline"
+                    >
+                      Clear saved PIN code
+                    </button>
+                  ) : null}
+                </div>
               </div>
             )}
           </div>
@@ -474,26 +499,49 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
 
             {businessOpen && (
               <div
-                role="menu"
-                className="absolute right-0 top-full z-50 mt-2 w-72 rounded-lg border border-[#E2E8E5] bg-white p-1.5 shadow-lg"
+                className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/35 p-4 backdrop-blur-[3px] transition-opacity duration-200"
+                onClick={() => setBusinessOpen(false)}
               >
-                {BUSINESS_MENU_ITEMS.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <Link
-                      key={item.href}
-                      href={item.href}
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="For Business options"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-md rounded-2xl border border-[#E2E8E5] bg-white p-4 shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
+                >
+                  <div className="mb-2 flex items-center justify-between px-1">
+                    <p className="text-sm font-bold text-[#101828]">For Business</p>
+                    <button
+                      type="button"
+                      aria-label="Close business popup"
                       onClick={() => setBusinessOpen(false)}
-                      className="flex items-start gap-2.5 rounded-md px-3 py-2 transition-colors hover:bg-[#F6F8F7]"
+                      className="rounded-full p-1 text-[#667085] hover:bg-[#F6F8F7] hover:text-[#101828]"
                     >
-                      <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#075532]" aria-hidden="true" />
-                      <div>
-                        <p className="text-xs font-semibold text-[#101828]">{item.label}</p>
-                        <p className="text-[11px] text-[#667085]">{item.desc}</p>
-                      </div>
-                    </Link>
-                  );
-                })}
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  <div className="space-y-1">
+                    {BUSINESS_MENU_ITEMS.map((item) => {
+                      const Icon = item.icon;
+                      return (
+                        <Link
+                          key={item.href}
+                          href={item.href}
+                          onClick={() => setBusinessOpen(false)}
+                          className="flex items-start gap-3 rounded-xl px-3 py-2.5 transition-colors hover:bg-[#E8F5EC]/60"
+                        >
+                          <span className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-[#E8F5EC] text-[#075532]">
+                            <Icon className="h-4 w-4" aria-hidden="true" />
+                          </span>
+                          <div>
+                            <p className="text-sm font-semibold text-[#101828]">{item.label}</p>
+                            <p className="text-xs text-[#667085]">{item.desc}</p>
+                          </div>
+                        </Link>
+                      );
+                    })}
+                  </div>
+                </div>
               </div>
             )}
           </div>
@@ -547,106 +595,124 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
 
             {accountOpen && (
               <div
-                role="menu"
-                className="absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-[#E2E8E5] bg-white p-1.5 shadow-lg"
+                className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/35 p-4 backdrop-blur-[3px] transition-opacity duration-200"
+                onClick={() => setAccountOpen(false)}
               >
-                {customerUser ? (
-                  <>
-                    <div className="border-b border-[#F2F4F7] px-3 py-2">
-                      <p className="truncate text-xs font-semibold text-[#101828]">
-                        {customerUser.name}
+                <div
+                  role="dialog"
+                  aria-modal="true"
+                  aria-label="Account menu"
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-sm rounded-2xl border border-[#E2E8E5] bg-white p-4 shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
+                >
+                  <div className="mb-3 flex items-center justify-between px-1">
+                    <p className="text-sm font-bold text-[#101828]">
+                      {customerUser ? customerUser.name : "Your Account"}
+                    </p>
+                    <button
+                      type="button"
+                      aria-label="Close account popup"
+                      onClick={() => setAccountOpen(false)}
+                      className="rounded-full p-1 text-[#667085] hover:bg-[#F6F8F7] hover:text-[#101828]"
+                    >
+                      <X className="h-4 w-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                  {customerUser ? (
+                    <div className="space-y-1">
+                      <p className="mb-2 truncate px-1 text-xs text-[#667085]">
+                        {customerUser.email}
                       </p>
-                      <p className="truncate text-[11px] text-[#667085]">{customerUser.email}</p>
+                      <Link
+                        href="/customer/orders"
+                        onClick={() => setAccountOpen(false)}
+                        className="block rounded-lg px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
+                      >
+                        My Orders
+                      </Link>
+                      <Link
+                        href="/customer/wishlist"
+                        onClick={() => setAccountOpen(false)}
+                        className="block rounded-lg px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
+                      >
+                        Wishlist
+                      </Link>
+                      <Link
+                        href="/customer/addresses"
+                        onClick={() => setAccountOpen(false)}
+                        className="block rounded-lg px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
+                      >
+                        Saved Addresses
+                      </Link>
+                      <Link
+                        href="/customer/profile"
+                        onClick={() => setAccountOpen(false)}
+                        className="block rounded-lg px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
+                      >
+                        My Profile
+                      </Link>
+                      <Link
+                        href="/customer/support"
+                        onClick={() => setAccountOpen(false)}
+                        className="block rounded-lg px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
+                      >
+                        Help &amp; Support
+                      </Link>
+                      <div className="mt-2 border-t border-[#F2F4F7] pt-2">
+                        <Link
+                          href="/customer"
+                          onClick={() => setAccountOpen(false)}
+                          className="block rounded-lg bg-[#E8F5EC] px-3 py-2 text-center text-sm font-semibold text-[#075532] hover:bg-[#d8efe0]"
+                        >
+                          Customer Account Hub
+                        </Link>
+                      </div>
                     </div>
-                    <Link
-                      href="/customer/orders"
-                      onClick={() => setAccountOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs font-medium text-[#101828] hover:bg-[#F6F8F7]"
-                    >
-                      My Orders
-                    </Link>
-                    <Link
-                      href="/customer/wishlist"
-                      onClick={() => setAccountOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs font-medium text-[#101828] hover:bg-[#F6F8F7]"
-                    >
-                      Wishlist
-                    </Link>
-                    <Link
-                      href="/customer/addresses"
-                      onClick={() => setAccountOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs font-medium text-[#101828] hover:bg-[#F6F8F7]"
-                    >
-                      Saved Addresses
-                    </Link>
-                    <Link
-                      href="/customer/profile"
-                      onClick={() => setAccountOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs font-medium text-[#101828] hover:bg-[#F6F8F7]"
-                    >
-                      My Profile
-                    </Link>
-                    <Link
-                      href="/customer/support"
-                      onClick={() => setAccountOpen(false)}
-                      className="block rounded-md px-3 py-2 text-xs font-medium text-[#101828] hover:bg-[#F6F8F7]"
-                    >
-                      Help &amp; Support
-                    </Link>
-                    <div className="mt-1 border-t border-[#F2F4F7] pt-1">
+                  ) : (
+                    <>
                       <Link
-                        href="/customer"
+                        href="/customer/login"
                         onClick={() => setAccountOpen(false)}
-                        className="block rounded-md px-3 py-2 text-xs font-semibold text-[#075532] hover:bg-[#E8F5EC]"
+                        className="block rounded-lg bg-[#075532] px-4 py-2.5 text-center text-sm font-semibold text-white hover:bg-[#086B3E]"
                       >
-                        Customer Account Hub
-                      </Link>
-                    </div>
-                  </>
-                ) : (
-                  <>
-                    <Link
-                      href="/customer/login"
-                      onClick={() => setAccountOpen(false)}
-                      className="block rounded-md bg-[#075532] px-3 py-2 text-center text-xs font-semibold text-white hover:bg-[#086B3E]"
-                    >
-                      Customer Login
-                    </Link>
-                    <Link
-                      href="/customer/register"
-                      onClick={() => setAccountOpen(false)}
-                      className="mt-1 block rounded-md border border-[#E2E8E5] px-3 py-2 text-center text-xs font-semibold text-[#101828] hover:bg-[#F6F8F7]"
-                    >
-                      Create Account
-                    </Link>
-                    <div className="mt-1.5 border-t border-[#F2F4F7] pt-1.5">
-                      <Link
-                        href="/track"
-                        onClick={() => setAccountOpen(false)}
-                        className="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-[#344054] hover:bg-[#F6F8F7]"
-                      >
-                        <Truck className="h-3.5 w-3.5 text-[#075532]" aria-hidden="true" />
-                        Track Order
+                        Customer Login
                       </Link>
                       <Link
-                        href="/factory/login"
+                        href="/customer/register"
                         onClick={() => setAccountOpen(false)}
-                        className="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-[#344054] hover:bg-[#F6F8F7]"
+                        className="mt-2 block rounded-lg border border-[#E2E8E5] px-4 py-2.5 text-center text-sm font-semibold text-[#101828] hover:bg-[#F6F8F7]"
                       >
-                        <Factory className="h-3.5 w-3.5 text-[#075532]" aria-hidden="true" />
-                        Factory Portal
+                        Create Account
                       </Link>
-                      <Link
-                        href="/saas/login"
-                        onClick={() => setAccountOpen(false)}
-                        className="flex items-center gap-2 rounded-md px-3 py-1.5 text-xs text-[#344054] hover:bg-[#F6F8F7]"
-                      >
-                        <Laptop className="h-3.5 w-3.5 text-[#075532]" aria-hidden="true" />
-                        Mera Vyapar Login
-                      </Link>
-                    </div>
-                  </>
-                )}
+                      <div className="mt-3 space-y-1 border-t border-[#F2F4F7] pt-2">
+                        <Link
+                          href="/track"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#344054] hover:bg-[#F6F8F7]"
+                        >
+                          <Truck className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                          Track Order
+                        </Link>
+                        <Link
+                          href="/factory/login"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#344054] hover:bg-[#F6F8F7]"
+                        >
+                          <Factory className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                          Factory Portal
+                        </Link>
+                        <Link
+                          href="/saas/login"
+                          onClick={() => setAccountOpen(false)}
+                          className="flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm text-[#344054] hover:bg-[#F6F8F7]"
+                        >
+                          <Laptop className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                          Mera Vyapar Login
+                        </Link>
+                      </div>
+                    </>
+                  )}
+                </div>
               </div>
             )}
           </div>
@@ -695,35 +761,79 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
 
               {allCatsOpen && (
                 <div
-                  role="menu"
-                  className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-lg border border-[#E2E8E5] bg-white p-1.5 text-[#101828] shadow-lg"
+                  className="fixed inset-0 z-[60] flex items-end justify-center bg-slate-900/35 p-4 backdrop-blur-[3px] transition-opacity duration-200"
+                  onClick={() => setAllCatsOpen(false)}
                 >
-                  <Link
-                    href="/products"
-                    onClick={() => setAllCatsOpen(false)}
-                    className="flex items-center justify-between rounded-md bg-[#E8F5EC] px-3 py-2 text-xs font-semibold text-[#075532]"
+                  <div
+                    role="dialog"
+                    aria-modal="true"
+                    aria-label="All product categories"
+                    onClick={(e) => e.stopPropagation()}
+                    className="w-full max-w-lg rounded-2xl border border-[#E2E8E5] bg-white p-5 text-[#101828] shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
                   >
-                    <span>View All Products</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                  {categories.length > 0 ? (
-                    <div className="mt-1 max-h-72 overflow-y-auto">
-                      {categories.map((cat) => (
-                        <Link
-                          key={cat.id}
-                          href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                          onClick={() => setAllCatsOpen(false)}
-                          className="block rounded-md px-3 py-1.5 text-xs font-medium text-[#344054] hover:bg-[#F6F8F7] hover:text-[#075532]"
-                        >
-                          {cat.name}
-                        </Link>
-                      ))}
+                    <div className="mb-3 flex items-center justify-between">
+                      <div className="flex items-center gap-2">
+                        <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#E8F5EC] text-[#075532]">
+                          <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <h2 className="text-sm font-bold text-[#101828]">All Categories</h2>
+                      </div>
+                      <button
+                        type="button"
+                        aria-label="Close categories popup"
+                        onClick={() => setAllCatsOpen(false)}
+                        className="rounded-full p-1 text-[#667085] hover:bg-[#F6F8F7] hover:text-[#101828]"
+                      >
+                        <X className="h-4 w-4" aria-hidden="true" />
+                      </button>
                     </div>
-                  ) : (
-                    <p className="px-3 py-2 text-[11px] text-[#667085]">
-                      Categories will appear here as they are published.
-                    </p>
-                  )}
+
+                    <Link
+                      href="/products"
+                      onClick={() => setAllCatsOpen(false)}
+                      className="flex items-center justify-between rounded-xl bg-[#E8F5EC] px-4 py-2.5 text-sm font-semibold text-[#075532] transition-colors hover:bg-[#d8efe0]"
+                    >
+                      <span>View All Products</span>
+                      <ArrowRight className="h-4 w-4" aria-hidden="true" />
+                    </Link>
+
+                    {categories.length > 0 ? (
+                      <div className="mt-3 grid max-h-72 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+                        {categories.map((cat) => (
+                          <Link
+                            key={cat.id}
+                            href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                            onClick={() => setAllCatsOpen(false)}
+                            className="flex items-center gap-2.5 rounded-xl border border-[#E2E8E5] px-3 py-2.5 text-xs font-semibold text-[#344054] transition-colors hover:border-[#075532] hover:bg-[#E8F5EC]/60 hover:text-[#075532]"
+                          >
+                            <Package className="h-4 w-4 shrink-0 text-[#075532]" />
+                            <span className="truncate">{cat.name}</span>
+                          </Link>
+                        ))}
+                      </div>
+                    ) : (
+                      <p className="mt-3 px-1 py-2 text-xs text-[#667085]">
+                        Categories will appear here as they are published.
+                      </p>
+                    )}
+
+                    <div className="mt-3 flex flex-wrap gap-2 border-t border-[#F2F4F7] pt-3">
+                      <Link
+                        href="/business"
+                        onClick={() => setAllCatsOpen(false)}
+                        className="rounded-lg border border-[#E2E8E5] px-3 py-1.5 text-xs font-semibold text-[#344054] hover:border-[#075532] hover:text-[#075532]"
+                      >
+                        Bulk Order
+                      </Link>
+                      <Link
+                        href="/track"
+                        onClick={() => setAllCatsOpen(false)}
+                        className="rounded-lg border border-[#E2E8E5] px-3 py-1.5 text-xs font-semibold text-[#344054] hover:border-[#075532] hover:text-[#075532]"
+                      >
+                        Track Order
+                      </Link>
+                    </div>
+                  </div>
                 </div>
               )}
             </div>

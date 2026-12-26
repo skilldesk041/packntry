@@ -9,14 +9,12 @@ import {
   CheckCircle2,
   ChevronRight,
   Download,
-  ExternalLink,
   Factory,
   Headphones,
   Heart,
   LayoutGrid,
   Leaf,
   List,
-  Menu,
   Package,
   Printer,
   Search,
@@ -413,58 +411,6 @@ export function ProductCatalogueClient({
 
   return (
     <div className="bg-[#F6F8F7] text-[#101828]">
-      {/* Compact Dark Green Category Navigation Bar */}
-      <nav aria-label="Marketplace categories" className="bg-[#075532] text-white">
-        <div className="mx-auto flex h-11 max-w-[1440px] items-center gap-1 overflow-x-auto px-3 sm:px-6">
-          <button
-            type="button"
-            onClick={() => {
-              const el = document.getElementById("products-catalogue-grid");
-              el?.scrollIntoView({ behavior: "smooth" });
-            }}
-            className="inline-flex h-8 shrink-0 items-center gap-1.5 rounded-md bg-[#043B25] px-3 text-xs font-semibold whitespace-nowrap text-white hover:bg-[#032d1c]"
-          >
-            <Menu className="h-3.5 w-3.5" aria-hidden="true" />
-            <span>All Categories</span>
-          </button>
-
-          {categories.slice(0, 7).map((cat) => {
-            const active = selectedCategory === cat.slug;
-            return (
-              <Link
-                key={cat.id}
-                href={buildUrl({ category: cat.slug, page: 1 })}
-                className={cn(
-                  "inline-flex h-8 shrink-0 items-center rounded-md px-3 text-xs font-medium whitespace-nowrap transition-colors",
-                  active
-                    ? "bg-white text-[#075532]"
-                    : "text-emerald-50 hover:bg-[#043B25]/80 hover:text-white"
-                )}
-              >
-                {cat.name}
-              </Link>
-            );
-          })}
-
-          <Link
-            href="/business"
-            className="inline-flex h-8 shrink-0 items-center rounded-md px-3 text-xs font-medium whitespace-nowrap text-emerald-50 hover:bg-[#043B25]/80 hover:text-white"
-          >
-            Bulk Order
-          </Link>
-
-          <a
-            href="https://vyapar.sbci.online/"
-            target="_blank"
-            rel="noopener noreferrer"
-            className="ml-auto inline-flex h-7 shrink-0 items-center gap-1 rounded-md border border-emerald-400/50 bg-[#043B25] px-2.5 text-[11px] font-semibold whitespace-nowrap text-white hover:bg-emerald-900"
-          >
-            <span>Mera Vyapar</span>
-            <ExternalLink className="h-3 w-3" aria-hidden="true" />
-          </a>
-        </div>
-      </nav>
-
       <div className="mx-auto max-w-[1440px] space-y-6 px-3 py-5 sm:px-6">
         {/* 3-Column Promotional Hero Section (unfiltered marketplace view) */}
         {isUnfilteredLanding && (
