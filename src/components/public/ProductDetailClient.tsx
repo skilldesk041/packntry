@@ -6,6 +6,8 @@ import {
   Check,
   CheckCircle2,
   ChevronDown,
+  ChevronLeft,
+  ChevronRight,
   ClipboardCheck,
   FileText,
   Heart,
@@ -27,13 +29,12 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type TouchEvent } from "react";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { QuickLoginModal } from "@/components/auth/QuickLoginModal";
 import { KeyValueList } from "@/components/data-display/DetailView";
 import { EnquiryForm } from "@/components/public/EnquiryForm";
 import { FormattedProductDescription } from "@/components/public/FormattedProductDescription";
-import { Button } from "@/components/ui/Button";
 import { cn, formatINR } from "@/lib/utils";
 import type {
   PublicProductDetail,
@@ -57,6 +58,8 @@ export function ProductDetailClient({
   const { addItem } = useCustomerCart();
 
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [galleryPaused, setGalleryPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
   const [imageErrorUrls, setImageErrorUrls] = useState<Set<string>>(() => new Set());
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState(product.variants[0] ?? "");
@@ -102,6 +105,48 @@ export function ProductDetailClient({
     document.addEventListener("keydown", onKeyDown);
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [enquiryModalOpen, images.length, lightboxOpen]);
+
+  // Infinite auto-scroll gallery when product has multiple real images
+  useEffect(() => {
+    if (images.length <= 1 || galleryPaused || lightboxOpen) return;
+    if (typeof window !== "undefined") {
+      const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      if (reduced) return;
+    }
+    const timer = window.setInterval(() => {
+      setSelectedImageIdx((prev) => (prev + 1) % images.length);
+    }, 4000);
+    return () => window.clearInterval(timer);
+  }, [images.length, galleryPaused, lightboxOpen]);
+
+  function handleGalleryPrev() {
+    if (images.length <= 1) return;
+    setSelectedImageIdx((prev) => (prev - 1 + images.length) % images.length);
+  }
+
+  function handleGalleryNext() {
+    if (images.length <= 1) return;
+    setSelectedImageIdx((prev) => (prev + 1) % images.length);
+  }
+
+  function handleGalleryTouchStart(e: TouchEvent<HTMLDivElement>) {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+    setGalleryPaused(true);
+  }
+
+  function handleGalleryTouchEnd(e: TouchEvent<HTMLDivElement>) {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    const endX = e.changedTouches[0]?.clientX ?? null;
+    if (startX !== null && endX !== null) {
+      const deltaX = endX - startX;
+      if (Math.abs(deltaX) > 40) {
+        if (deltaX < 0) handleGalleryNext();
+        else handleGalleryPrev();
+      }
+    }
+    setGalleryPaused(false);
+  }
 
   function markImageFailed(url: string) {
     setImageErrorUrls((prev) => {
@@ -262,10 +307,17 @@ export function ProductDetailClient({
               </div>
             )}
 
-            <div className="relative flex-1 overflow-hidden rounded-xl border border-border bg-white">
-              <div className="relative aspect-square w-full bg-white">
+            <div
+              className="relative flex-1 overflow-hidden rounded-xl border border-border bg-white"
+              onMouseEnter={() => setGalleryPaused(true)}
+              onMouseLeave={() => setGalleryPaused(false)}
+              onTouchStart={handleGalleryTouchStart}
+              onTouchEnd={handleGalleryTouchEnd}
+            >
+              <div className="relative aspect-square w-full bg-white select-none">
                 {activeImage && !activeImageFailed ? (
                   <Image
+                    key={activeImage.url}
                     src={activeImage.url}
                     alt={activeImage.alt || product.name}
                     fill
@@ -274,7 +326,7 @@ export function ProductDetailClient({
                     referrerPolicy="no-referrer"
                     sizes="(max-width: 1024px) 100vw, 420px"
                     onError={() => markImageFailed(activeImage.url)}
-                    className="object-contain p-3 transition-transform duration-300 hover:scale-105 sm:p-4"
+                    className="object-contain p-3 transition-all duration-300 ease-out hover:scale-105 sm:p-4"
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
@@ -285,6 +337,52 @@ export function ProductDetailClient({
                   </div>
                 )}
               </div>
+
+              {images.length > 1 && (
+                <>
+                  <span className="absolute right-3 top-3 rounded-full bg-slate-900/65 px-2.5 py-0.5 text-[11px] font-semibold text-white">
+                    {selectedImageIdx + 1} / {images.length}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={handleGalleryPrev}
+                    aria-label="Previous product image"
+                    className="absolute left-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white hover:text-[#0E5A36]"
+                  >
+                    <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <button
+                    type="button"
+                    onClick={handleGalleryNext}
+                    aria-label="Next product image"
+                    className="absolute right-2.5 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-border bg-white/90 text-foreground shadow-sm transition-colors hover:bg-white hover:text-[#0E5A36]"
+                  >
+                    <ChevronRight className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                  <div
+                    className="absolute bottom-3 left-1/2 flex -translate-x-1/2 items-center gap-1.5 rounded-full bg-white/85 px-2.5 py-1 shadow-sm backdrop-blur-sm"
+                    role="tablist"
+                    aria-label="Product image indicators"
+                  >
+                    {images.map((img, idx) => (
+                      <button
+                        key={`${img.url}-dot-${idx}`}
+                        type="button"
+                        role="tab"
+                        aria-selected={selectedImageIdx === idx}
+                        aria-label={`Show image ${idx + 1}`}
+                        onClick={() => setSelectedImageIdx(idx)}
+                        className={cn(
+                          "h-1.5 rounded-full transition-all",
+                          selectedImageIdx === idx
+                            ? "w-4 bg-[#0E5A36]"
+                            : "w-1.5 bg-slate-400/70 hover:bg-slate-600"
+                        )}
+                      />
+                    ))}
+                  </div>
+                </>
+              )}
 
               {activeImage && !activeImageFailed && (
                 <button
@@ -389,73 +487,62 @@ export function ProductDetailClient({
             </div>
           )}
 
-          {/* Quantity + Primary Purchase Actions */}
-          <div className="space-y-2.5 pt-1">
-            <div className="flex flex-wrap items-center gap-2.5">
-              {/* Quantity Stepper */}
-              <div className="inline-flex h-10 items-center rounded-lg border border-border bg-white">
-                <button
-                  type="button"
-                  aria-label="Decrease quantity"
-                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                  className="inline-flex h-full w-9 items-center justify-center text-foreground hover:bg-muted-surface"
-                >
-                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
-                <span className="w-10 text-center text-sm font-bold tabular-nums">{quantity}</span>
-                <button
-                  type="button"
-                  aria-label="Increase quantity"
-                  onClick={() => setQuantity((q) => Math.min(1000, q + 1))}
-                  className="inline-flex h-full w-9 items-center justify-center text-foreground hover:bg-muted-surface"
-                >
-                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
-                </button>
+          {/* Quantity + Primary Purchase Actions (Flipkart-style clean layout) */}
+          <div className="space-y-3 pt-1">
+            {/* Row 1: Quantity stepper + Wishlist / Share */}
+            <div className="flex items-center justify-between gap-3">
+              <div className="flex items-center gap-2.5">
+                <span className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                  Qty
+                </span>
+                <div className="inline-flex h-10 items-center rounded-lg border border-border bg-white">
+                  <button
+                    type="button"
+                    aria-label="Decrease quantity"
+                    onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                    className="inline-flex h-full w-10 items-center justify-center text-foreground hover:bg-muted-surface"
+                  >
+                    <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                  <span className="w-10 text-center text-sm font-bold tabular-nums">
+                    {quantity}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label="Increase quantity"
+                    onClick={() => setQuantity((q) => Math.min(1000, q + 1))}
+                    className="inline-flex h-full w-10 items-center justify-center text-foreground hover:bg-muted-surface"
+                  >
+                    <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                  </button>
+                </div>
               </div>
 
-              {hasOnlinePrice && (
+              <div className="flex items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleAddToCart}
-                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-[#0E5A36] bg-white px-4 text-sm font-semibold text-[#0E5A36] transition-colors hover:bg-emerald-50"
+                  onClick={handleWishlistToggle}
+                  aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground transition-colors hover:border-rose-300 hover:text-rose-600"
                 >
-                  {addedToCart ? (
-                    <>
-                      <Check className="h-4 w-4" aria-hidden="true" />
-                      <span>Added to Cart</span>
-                    </>
+                  <Heart
+                    className={cn("h-4 w-4", wishlisted && "fill-rose-600 text-rose-600")}
+                    aria-hidden="true"
+                  />
+                </button>
+                <button
+                  type="button"
+                  onClick={handleShare}
+                  aria-label="Share product"
+                  className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground transition-colors hover:border-[#0E5A36] hover:text-[#0E5A36]"
+                >
+                  {copiedLink ? (
+                    <Check className="h-4 w-4 text-emerald-600" aria-hidden="true" />
                   ) : (
-                    <>
-                      <ShoppingCart className="h-4 w-4" aria-hidden="true" />
-                      <span>Add to Cart</span>
-                    </>
+                    <Share2 className="h-4 w-4" aria-hidden="true" />
                   )}
                 </button>
-              )}
-
-              <button
-                type="button"
-                disabled={buyingNow}
-                onClick={handleBuyNow}
-                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#0E5A36] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0B472B] disabled:opacity-70"
-              >
-                <Zap className="h-4 w-4" aria-hidden="true" />
-                <span>
-                  {buyingNow ? "Checking..." : hasOnlinePrice ? "Buy Now" : "Request Quote"}
-                </span>
-              </button>
-
-              <button
-                type="button"
-                onClick={handleWishlistToggle}
-                aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
-                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground transition-colors hover:text-rose-600"
-              >
-                <Heart
-                  className={cn("h-4 w-4", wishlisted && "fill-rose-600 text-rose-600")}
-                  aria-hidden="true"
-                />
-              </button>
+              </div>
             </div>
 
             {wishlistNotice && (
@@ -467,46 +554,63 @@ export function ProductDetailClient({
               </p>
             )}
 
+            {/* Row 2: Equal-width crisp Add to Cart + Buy Now buttons (no line wrapping) */}
+            <div className={cn("grid gap-2.5", hasOnlinePrice ? "grid-cols-2" : "grid-cols-1")}>
+              {hasOnlinePrice && (
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg border-2 border-[#0E5A36] bg-white px-3 text-sm font-bold text-[#0E5A36] transition-colors hover:bg-emerald-50"
+                >
+                  {addedToCart ? (
+                    <>
+                      <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Added</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden="true" />
+                      <span>Add to Cart</span>
+                    </>
+                  )}
+                </button>
+              )}
+
+              <button
+                type="button"
+                disabled={buyingNow}
+                onClick={handleBuyNow}
+                className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0E5A36] px-3 text-sm font-bold text-white transition-colors hover:bg-[#0B472B] disabled:opacity-70"
+              >
+                <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>
+                  {buyingNow ? "Checking..." : hasOnlinePrice ? "Buy Now" : "Request Quote"}
+                </span>
+              </button>
+            </div>
+
+            {/* Row 3: Bulk Quotation + optional WhatsApp */}
             <button
               type="button"
               onClick={() => setEnquiryModalOpen(true)}
-              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-emerald-700/40 bg-[#F7FBF8] px-4 text-sm font-semibold text-[#0E5A36] transition-colors hover:bg-emerald-50"
+              className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-emerald-700/35 bg-[#F7FBF8] px-4 text-sm font-semibold text-[#0E5A36] transition-colors hover:bg-emerald-50"
             >
-              <FileText className="h-4 w-4" aria-hidden="true" />
+              <FileText className="h-4 w-4 shrink-0" aria-hidden="true" />
               <span>Request Bulk Quotation</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
             </button>
 
-            <div className="flex flex-wrap items-center gap-2 pt-0.5">
-              <button
-                type="button"
-                onClick={handleShare}
-                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+            {whatsappUrl && (
+              <a
+                href={whatsappUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-9 w-full items-center justify-center gap-2 rounded-lg border border-border bg-white px-3 text-xs font-semibold text-[#0E5A36] transition-colors hover:bg-emerald-50"
               >
-                {copiedLink ? (
-                  <>
-                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
-                    <span>Link Copied</span>
-                  </>
-                ) : (
-                  <>
-                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                    <span>Share</span>
-                  </>
-                )}
-              </button>
-              {whatsappUrl && (
-                <a
-                  href={whatsappUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-[#0E5A36] hover:bg-emerald-50"
-                >
-                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>WhatsApp Enquiry</span>
-                </a>
-              )}
-            </div>
+                <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+                <span>WhatsApp Enquiry</span>
+              </a>
+            )}
           </div>
         </div>
 
@@ -582,7 +686,7 @@ export function ProductDetailClient({
               <button
                 type="button"
                 onClick={hasOnlinePrice ? handleAddToCart : () => setEnquiryModalOpen(true)}
-                className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0E5A36] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0B472B]"
+                className="mt-3 hidden h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0E5A36] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0B472B] lg:inline-flex"
               >
                 <ShoppingCart className="h-4 w-4" aria-hidden="true" />
                 <span>
@@ -897,25 +1001,37 @@ export function ProductDetailClient({
         </section>
       )}
 
-      {/* Mobile Sticky Bottom Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
-        <div className="flex items-center justify-between gap-3">
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-foreground">{product.name}</p>
-            <p className="text-xs font-bold tabular-nums text-[#0E5A36]">
-              {hasOnlinePrice ? formatINR(estimatedSubtotal.toFixed(2)) : "Request Quote"}
-            </p>
-          </div>
-          <div className="flex shrink-0 gap-2">
-            {hasOnlinePrice && (
-              <Button size="sm" variant="outline" onClick={handleAddToCart}>
-                {addedToCart ? "Added" : "Add"}
-              </Button>
-            )}
-            <Button size="sm" loading={buyingNow} onClick={handleBuyNow}>
-              {hasOnlinePrice ? "Buy Now" : "Enquire"}
-            </Button>
-          </div>
+      {/* Mobile Sticky Bottom Action Bar (Flipkart-style 50/50 with icons) */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white px-3 py-2.5 pb-[calc(0.625rem+env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(0,0,0,0.06)] lg:hidden">
+        <div className={cn("grid gap-2.5", hasOnlinePrice ? "grid-cols-2" : "grid-cols-1")}>
+          {hasOnlinePrice && (
+            <button
+              type="button"
+              onClick={handleAddToCart}
+              className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg border-2 border-[#0E5A36] bg-white px-3 text-sm font-bold text-[#0E5A36] transition-colors active:bg-emerald-50"
+            >
+              {addedToCart ? (
+                <>
+                  <Check className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Added</span>
+                </>
+              ) : (
+                <>
+                  <ShoppingCart className="h-4 w-4 shrink-0" aria-hidden="true" />
+                  <span>Add to Cart</span>
+                </>
+              )}
+            </button>
+          )}
+          <button
+            type="button"
+            disabled={buyingNow}
+            onClick={handleBuyNow}
+            className="inline-flex h-11 items-center justify-center gap-2 whitespace-nowrap rounded-lg bg-[#0E5A36] px-3 text-sm font-bold text-white transition-colors active:bg-[#0B472B] disabled:opacity-70"
+          >
+            <Zap className="h-4 w-4 shrink-0" aria-hidden="true" />
+            <span>{buyingNow ? "Please wait..." : hasOnlinePrice ? "Buy Now" : "Get Quote"}</span>
+          </button>
         </div>
       </div>
 

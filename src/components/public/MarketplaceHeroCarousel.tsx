@@ -1,17 +1,9 @@
 "use client";
 
-import {
-  ArrowRight,
-  Building2,
-  ChevronLeft,
-  ChevronRight,
-  Factory,
-  Package,
-  Printer,
-} from "lucide-react";
+import { ArrowRight, Building2, Factory, Package, Printer } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState, type TouchEvent } from "react";
 import { cn } from "@/lib/utils";
 
 export interface HeroSlide {
@@ -69,6 +61,7 @@ export function MarketplaceHeroCarousel({ slides }: { slides?: HeroSlide[] }) {
   const activeSlides = slides && slides.length > 0 ? slides : DEFAULT_HERO_SLIDES;
   const [index, setIndex] = useState(0);
   const [paused, setPaused] = useState(false);
+  const touchStartX = useRef<number | null>(null);
 
   const safeIndex = index % activeSlides.length;
   const slide = activeSlides[safeIndex] ?? DEFAULT_HERO_SLIDES[0];
@@ -81,23 +74,39 @@ export function MarketplaceHeroCarousel({ slides }: { slides?: HeroSlide[] }) {
     }
     const timer = window.setInterval(() => {
       setIndex((prev) => (prev + 1) % activeSlides.length);
-    }, 6500);
+    }, 4500);
     return () => window.clearInterval(timer);
   }, [paused, activeSlides.length]);
 
-  function goPrev() {
-    setIndex((prev) => (prev - 1 + activeSlides.length) % activeSlides.length);
+  function handleTouchStart(e: TouchEvent<HTMLDivElement>) {
+    touchStartX.current = e.touches[0]?.clientX ?? null;
+    setPaused(true);
   }
 
-  function goNext() {
-    setIndex((prev) => (prev + 1) % activeSlides.length);
+  function handleTouchEnd(e: TouchEvent<HTMLDivElement>) {
+    const startX = touchStartX.current;
+    touchStartX.current = null;
+    const endX = e.changedTouches[0]?.clientX ?? null;
+    if (startX !== null && endX !== null && activeSlides.length > 1) {
+      const deltaX = endX - startX;
+      if (Math.abs(deltaX) > 40) {
+        if (deltaX < 0) {
+          setIndex((prev) => (prev + 1) % activeSlides.length);
+        } else {
+          setIndex((prev) => (prev - 1 + activeSlides.length) % activeSlides.length);
+        }
+      }
+    }
+    setPaused(false);
   }
 
   return (
     <div
-      className="relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-lg border border-[#E2E8E5] bg-[#E8F5EC] sm:min-h-[320px] lg:min-h-[360px]"
+      className="relative flex min-h-[280px] flex-col justify-between overflow-hidden rounded-lg border border-[#E2E8E5] bg-[#E8F5EC] select-none sm:min-h-[320px] lg:min-h-[360px]"
       onMouseEnter={() => setPaused(true)}
       onMouseLeave={() => setPaused(false)}
+      onTouchStart={handleTouchStart}
+      onTouchEnd={handleTouchEnd}
       aria-roledescription="carousel"
       aria-label="Featured promotions"
     >
@@ -161,47 +170,26 @@ export function MarketplaceHeroCarousel({ slides }: { slides?: HeroSlide[] }) {
       </div>
 
       {activeSlides.length > 1 && (
-        <>
-          <button
-            type="button"
-            onClick={goPrev}
-            aria-label="Previous slide"
-            className="absolute left-2.5 top-1/2 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#E2E8E5] bg-white/90 text-[#101828] shadow-sm transition-colors hover:bg-white hover:text-[#075532]"
-          >
-            <ChevronLeft className="h-4 w-4" aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            onClick={goNext}
-            aria-label="Next slide"
-            className="absolute right-2.5 top-1/2 z-10 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full border border-[#E2E8E5] bg-white/90 text-[#101828] shadow-sm transition-colors hover:bg-white hover:text-[#075532]"
-          >
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </button>
-
-          <div
-            className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5"
-            role="tablist"
-            aria-label="Hero slide indicators"
-          >
-            {activeSlides.map((s, idx) => (
-              <button
-                key={s.id}
-                type="button"
-                role="tab"
-                aria-selected={idx === safeIndex}
-                aria-label={`Slide ${idx + 1}: ${s.highlight}`}
-                onClick={() => setIndex(idx)}
-                className={cn(
-                  "h-2 rounded-full transition-all",
-                  idx === safeIndex
-                    ? "w-5 bg-[#075532]"
-                    : "w-2 bg-[#075532]/30 hover:bg-[#075532]/60"
-                )}
-              />
-            ))}
-          </div>
-        </>
+        <div
+          className="absolute bottom-3 left-1/2 z-10 flex -translate-x-1/2 items-center gap-1.5"
+          role="tablist"
+          aria-label="Hero slide indicators"
+        >
+          {activeSlides.map((s, idx) => (
+            <button
+              key={s.id}
+              type="button"
+              role="tab"
+              aria-selected={idx === safeIndex}
+              aria-label={`Slide ${idx + 1}: ${s.highlight}`}
+              onClick={() => setIndex(idx)}
+              className={cn(
+                "h-2 rounded-full transition-all",
+                idx === safeIndex ? "w-5 bg-[#075532]" : "w-2 bg-[#075532]/30 hover:bg-[#075532]/60"
+              )}
+            />
+          ))}
+        </div>
       )}
     </div>
   );
