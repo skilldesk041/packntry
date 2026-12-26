@@ -318,6 +318,7 @@ export const getPublicLandingData = cache(async (): Promise<PublicLandingData> =
     getPublishedSiteSettings("landing_config"),
   ]);
 
+  const { items: publishedItems } = await getPublishedProducts({ page: 1, pageSize: 12 });
   let featuredProducts: PublicProductSummary[] = [];
   const featuredSlugsRaw = landingSettings?.featuredProductSlugs;
   if (Array.isArray(featuredSlugsRaw) && featuredSlugsRaw.length > 0) {
@@ -325,9 +326,13 @@ export const getPublicLandingData = cache(async (): Promise<PublicLandingData> =
       (s): s is string => typeof s === "string" && s.length > 0
     );
     if (allowedSlugs.length > 0) {
-      const { items } = await getPublishedProducts({ page: 1, pageSize: 12 });
-      featuredProducts = items.filter((item) => allowedSlugs.includes(item.slug)).slice(0, 6);
+      const prioritized = publishedItems.filter((item) => allowedSlugs.includes(item.slug));
+      const remaining = publishedItems.filter((item) => !allowedSlugs.includes(item.slug));
+      featuredProducts = [...prioritized, ...remaining].slice(0, 8);
     }
+  }
+  if (featuredProducts.length === 0) {
+    featuredProducts = publishedItems.slice(0, 8);
   }
 
   return {

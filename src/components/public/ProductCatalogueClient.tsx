@@ -416,7 +416,7 @@ export function ProductCatalogueClient({
                     >
                       <Link
                         href={`/products/${encodeURIComponent(item.slug)}`}
-                        className="relative aspect-[4/3] w-full overflow-hidden bg-muted-surface"
+                        className="relative aspect-square w-full overflow-hidden bg-white sm:aspect-[4/3]"
                       >
                         {firstImg ? (
                           <Image
@@ -426,7 +426,7 @@ export function ProductCatalogueClient({
                             unoptimized={/^https?:\/\//i.test(firstImg.url)}
                             referrerPolicy="no-referrer"
                             sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 320px"
-                            className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
+                            className="object-contain p-3 transition-transform duration-200 group-hover:scale-[1.04]"
                           />
                         ) : (
                           <div className="flex h-full items-center justify-center text-muted-foreground">
@@ -489,7 +489,7 @@ export function ProductCatalogueClient({
                     >
                       <Link
                         href={`/products/${encodeURIComponent(item.slug)}`}
-                        className="relative aspect-[4/3] w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-muted-surface sm:w-44"
+                        className="relative aspect-square w-full shrink-0 overflow-hidden rounded-[var(--radius-md)] bg-white sm:aspect-[4/3] sm:w-44"
                       >
                         {firstImg ? (
                           <Image
@@ -499,7 +499,7 @@ export function ProductCatalogueClient({
                             unoptimized={/^https?:\/\//i.test(firstImg.url)}
                             referrerPolicy="no-referrer"
                             sizes="180px"
-                            className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
+                            className="object-contain p-2 transition-transform duration-200 group-hover:scale-[1.04]"
                           />
                         ) : (
                           <div className="flex h-full items-center justify-center text-muted-foreground">

@@ -45,6 +45,20 @@
   --nav-active-bg: #dcfce7;
   --nav-active-fg: #14532d;
 
+  /* Selection, Caret, Native Controls & Focus */
+  --selection-bg: #14532d;
+  --selection-fg: #ffffff;
+  --caret-color: #14532d;
+  --accent-control: #14532d;
+  --focus-ring: #14532d;
+  --tap-highlight: rgb(20 83 45 / 0.14);
+
+  /* Scrollbars */
+  --scrollbar-size: 8px;
+  --scrollbar-track: #f1f5f9;
+  --scrollbar-thumb: rgb(20 83 45 / 0.32);
+  --scrollbar-thumb-hover: #14532d;
+
   /* Spacing Scale (4px base unit) */
   --space-1: 0.25rem; /* 4px */
   --space-2: 0.5rem; /* 8px */

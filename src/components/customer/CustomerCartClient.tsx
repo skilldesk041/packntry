@@ -2,7 +2,9 @@
 
 import { ArrowRight, Heart, Minus, Package, Plus, ShoppingBag, Trash2 } from "lucide-react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { QuickLoginModal } from "@/components/auth/QuickLoginModal";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { Button } from "@/components/ui/Button";
@@ -10,8 +12,27 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatINR } from "@/lib/utils";
 
 export function CustomerCartClient() {
+  const router = useRouter();
   const { items, itemCount, subtotalInr, updateQty, removeItem, clearCart } = useCustomerCart();
   const [wishlistMsg, setWishlistMsg] = useState<string | null>(null);
+  const [checkingAuth, setCheckingAuth] = useState(false);
+  const [quickLoginOpen, setQuickLoginOpen] = useState(false);
+
+  async function handleProceedToCheckout() {
+    setCheckingAuth(true);
+    try {
+      const res = await fetch("/api/customer/profile", { cache: "no-store" });
+      if (res.ok) {
+        router.push("/customer/checkout");
+        return;
+      }
+      setQuickLoginOpen(true);
+    } catch {
+      setQuickLoginOpen(true);
+    } finally {
+      setCheckingAuth(false);
+    }
+  }
 
   async function handleMoveToWishlist(productId: string) {
     setWishlistMsg(null);
@@ -107,7 +128,7 @@ export function CustomerCartClient() {
                           src={item.imageUrl}
                           alt={item.name}
                           referrerPolicy="no-referrer"
-                          className="h-full w-full object-cover"
+                          className="h-full w-full object-contain p-1"
                         />
                       ) : (
                         <Package className="h-6 w-6 text-muted-foreground/60" aria-hidden="true" />
@@ -218,15 +239,16 @@ export function CustomerCartClient() {
               Final payable amount is recalculated and verified on the server before Razorpay
               payment.
             </p>
-            <Link href="/customer/checkout" className="block pt-1">
-              <Button
-                fullWidth
-                className="gap-2 bg-[#0E5A36] hover:bg-[#0B472B]"
-                rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
-              >
-                Proceed to Checkout
-              </Button>
-            </Link>
+            <Button
+              type="button"
+              fullWidth
+              loading={checkingAuth}
+              onClick={handleProceedToCheckout}
+              className="mt-1 gap-2 bg-[#0E5A36] hover:bg-[#0B472B]"
+              rightIcon={<ArrowRight className="h-4 w-4" aria-hidden="true" />}
+            >
+              Proceed to Checkout
+            </Button>
             <Link href="/products" className="block">
               <Button variant="outline" fullWidth>
                 Continue Shopping
@@ -235,6 +257,13 @@ export function CustomerCartClient() {
           </CardContent>
         </Card>
       </div>
+      <QuickLoginModal
+        open={quickLoginOpen}
+        onClose={() => setQuickLoginOpen(false)}
+        redirectTo="/customer/checkout"
+        title="Quick Sign In to Checkout"
+        description="Continue with Google to instantly create your Packntry account and place your order. Your cart items are saved."
+      />
     </div>
   );
 }

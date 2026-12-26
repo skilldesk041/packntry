@@ -2,11 +2,14 @@ import {
   ArrowRight,
   Building2,
   CheckCircle2,
+  ChevronRight,
   ClipboardCheck,
   Factory,
   Handshake,
+  Headphones,
   Laptop,
   Layers,
+  Leaf,
   Package,
   PackageCheck,
   Play,
@@ -22,7 +25,12 @@ import Link from "next/link";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { RevealOnScroll } from "@/components/motion/MotionPrimitives";
 import { FAQAccordion, type FaqItem } from "@/components/public/FAQAccordion";
-import { ProductImage } from "@/components/shared/ProductImage";
+import { LandingProductCard } from "@/components/public/LandingProductCard";
+import { MarketplaceFeaturedGrid } from "@/components/public/MarketplaceFeaturedGrid";
+import {
+  MarketplaceHeroCarousel,
+  MarketplaceHeroPromoStack,
+} from "@/components/public/MarketplaceHeroCarousel";
 import { Button } from "@/components/ui/Button";
 import { CalendlyCarousel, type CarouselItem } from "@/components/ui/connected-carousel";
 import type {
@@ -413,7 +421,15 @@ export function CategoryShowcaseSection({ categories }: { categories: PublicCate
             }
           />
         ) : (
-          <div className="grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3">
+          <div
+            className={
+              categories.length === 1
+                ? "mx-auto max-w-md"
+                : categories.length === 2
+                  ? "mx-auto grid max-w-3xl grid-cols-1 gap-5 sm:grid-cols-2"
+                  : "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+            }
+          >
             {categories.map((cat, idx) => (
               <RevealOnScroll key={cat.id} delayMs={idx * 60}>
                 <Link
@@ -472,53 +488,10 @@ export function FeaturedProductsSection({ products }: { products: PublicProductS
           </Link>
         </div>
 
-        <div className="mt-8 grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-3">
-          {products.map((product) => {
-            const firstImage = product.images[0];
-            return (
-              <div
-                key={product.id}
-                className="group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-background transition-[border-color,box-shadow] duration-200 hover:border-brand-primary hover:shadow-md"
-              >
-                <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted-surface">
-                  <ProductImage
-                    src={firstImage?.url}
-                    alt={firstImage?.alt || product.name}
-                    sizes="(max-width: 768px) 100vw, 400px"
-                    className="transition-transform duration-200 group-hover:scale-[1.04]"
-                  />
-                </div>
-                <div className="flex flex-1 flex-col justify-between p-5">
-                  <div>
-                    <p className="text-xs font-medium text-brand-primary">{product.categoryName}</p>
-                    <h3 className="mt-1 text-lg font-semibold text-foreground">{product.name}</h3>
-                    <p className="mt-2 text-sm text-muted-foreground">{product.shortDescription}</p>
-                  </div>
-                  <div className="mt-5 flex items-center justify-between gap-3 border-t border-border pt-4">
-                    {product.publicPriceInr ? (
-                      <span className="tabular-nums text-sm font-semibold text-foreground">
-                        INR {product.publicPriceInr}
-                      </span>
-                    ) : (
-                      <span className="text-xs font-medium text-muted-foreground">
-                        Quote on enquiry
-                      </span>
-                    )}
-                    <div className="flex items-center gap-2">
-                      <Link href={`/products/${encodeURIComponent(product.slug)}`}>
-                        <Button variant="outline" size="sm">
-                          View Details
-                        </Button>
-                      </Link>
-                      <Link href="/business">
-                        <Button size="sm">Request Quote</Button>
-                      </Link>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+        <div className="mt-8 grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-4 lg:gap-5">
+          {products.map((product) => (
+            <LandingProductCard key={product.id} product={product} />
+          ))}
         </div>
       </div>
     </section>
@@ -1041,6 +1014,265 @@ export function FinalCtaSection() {
             </div>
           </div>
         </RevealOnScroll>
+      </div>
+    </section>
+  );
+}
+
+const MARKETPLACE_HIGHLIGHTS = [
+  {
+    icon: Truck,
+    title: "Delivery Coordination",
+    subtitle: "Confirmed at checkout",
+  },
+  {
+    icon: ShieldCheck,
+    title: "Secure Checkout",
+    subtitle: "Server-verified orders",
+  },
+  {
+    icon: Factory,
+    title: "Factory Supply",
+    subtitle: "Direct manufacturer focus",
+  },
+  {
+    icon: Leaf,
+    title: "Packaging Focus",
+    subtitle: "Paper & foodservice range",
+  },
+  {
+    icon: Headphones,
+    title: "Business Support",
+    subtitle: "Bulk & custom enquiries",
+  },
+];
+
+export function MarketplaceHeroSection({
+  categories = [],
+}: {
+  categories?: PublicCategorySummary[];
+}) {
+  const sidebarCategories = categories.slice(0, 10);
+
+  return (
+    <section className="w-full bg-[#F6F8F7] pt-3 pb-2 sm:pt-4">
+      <div className="mx-auto grid max-w-[1440px] grid-cols-1 gap-3 px-3 sm:px-6 lg:grid-cols-[minmax(190px,16%)_1fr_minmax(220px,20%)]">
+        {/* Left Category Sidebar (desktop) */}
+        <aside
+          aria-label="Product categories"
+          className="hidden flex-col rounded-lg border border-[#E2E8E5] bg-white p-2 lg:flex"
+        >
+          <p className="px-2.5 pb-1.5 pt-1 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+            Categories
+          </p>
+          {sidebarCategories.length > 0 ? (
+            <ul className="flex flex-1 flex-col gap-0.5">
+              {sidebarCategories.map((cat) => (
+                <li key={cat.id}>
+                  <Link
+                    href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                    className="group flex items-center justify-between gap-2 rounded-md px-2.5 py-2 text-[13px] font-medium text-[#101828] transition-colors hover:bg-[#E8F5EC] hover:text-[#075532]"
+                  >
+                    <span className="flex min-w-0 items-center gap-2">
+                      <Package
+                        className="h-4 w-4 shrink-0 text-[#075532]/80 group-hover:text-[#075532]"
+                        aria-hidden="true"
+                      />
+                      <span className="truncate">{cat.name}</span>
+                    </span>
+                    <ChevronRight
+                      className="h-3.5 w-3.5 shrink-0 text-[#98A2B3] group-hover:text-[#075532]"
+                      aria-hidden="true"
+                    />
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="flex flex-1 flex-col gap-1 px-1">
+              <Link
+                href="/products"
+                className="flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium text-[#101828] hover:bg-[#E8F5EC] hover:text-[#075532]"
+              >
+                <span className="flex items-center gap-2">
+                  <Package className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  All Products
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/business"
+                className="flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium text-[#101828] hover:bg-[#E8F5EC] hover:text-[#075532]"
+              >
+                <span className="flex items-center gap-2">
+                  <Building2 className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  Bulk Orders
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/manufacturing"
+                className="flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium text-[#101828] hover:bg-[#E8F5EC] hover:text-[#075532]"
+              >
+                <span className="flex items-center gap-2">
+                  <Factory className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  Manufacturing
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" aria-hidden="true" />
+              </Link>
+              <Link
+                href="/software/mera-vyapar"
+                className="flex items-center justify-between rounded-md px-2.5 py-2 text-[13px] font-medium text-[#101828] hover:bg-[#E8F5EC] hover:text-[#075532]"
+              >
+                <span className="flex items-center gap-2">
+                  <Laptop className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  Mera Vyapar
+                </span>
+                <ChevronRight className="h-3.5 w-3.5 text-[#98A2B3]" aria-hidden="true" />
+              </Link>
+            </div>
+          )}
+          <div className="mt-2 border-t border-[#F2F4F7] pt-2">
+            <Link
+              href="/products"
+              className="flex items-center justify-between rounded-md px-2.5 py-1.5 text-xs font-semibold text-[#075532] hover:bg-[#E8F5EC]"
+            >
+              <span>View All Products</span>
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+            </Link>
+          </div>
+        </aside>
+
+        {/* Center Hero Carousel */}
+        <MarketplaceHeroCarousel />
+
+        {/* Right Promotional Cards */}
+        <MarketplaceHeroPromoStack />
+      </div>
+    </section>
+  );
+}
+
+export function MarketplaceServiceStrip() {
+  return (
+    <section className="w-full bg-[#F6F8F7] py-2">
+      <div className="mx-auto max-w-[1440px] px-3 sm:px-6">
+        <div className="grid grid-cols-2 divide-y divide-[#E2E8E5] overflow-hidden rounded-lg border border-[#E2E8E5] bg-white sm:grid-cols-3 sm:divide-y-0 lg:grid-cols-5 lg:divide-x">
+          {MARKETPLACE_HIGHLIGHTS.map((item) => {
+            const Icon = item.icon;
+            return (
+              <div key={item.title} className="flex items-center gap-3 px-4 py-3">
+                <div className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F5EC] text-[#075532]">
+                  <Icon className="h-4 w-4" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate text-xs font-bold text-[#101828]">{item.title}</p>
+                  <p className="truncate text-[11px] text-[#667085]">{item.subtitle}</p>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function MarketplaceCategoryRow({ categories }: { categories: PublicCategorySummary[] }) {
+  return (
+    <section className="w-full bg-[#F6F8F7] py-5">
+      <div className="mx-auto max-w-[1440px] px-3 sm:px-6">
+        <div className="flex items-center justify-between gap-4">
+          <div className="flex items-center gap-2">
+            <span className="h-5 w-1 rounded-full bg-[#075532]" aria-hidden="true" />
+            <h2 className="font-heading text-xl font-bold tracking-tight text-[#101828]">
+              Shop by Category
+            </h2>
+          </div>
+          <Link
+            href="/products"
+            className="inline-flex items-center gap-1 text-xs font-semibold text-[#075532] hover:underline sm:text-sm"
+          >
+            <span>View All Categories</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </Link>
+        </div>
+
+        {categories.length === 0 ? (
+          <div className="mt-4 rounded-lg border border-[#E2E8E5] bg-white p-6 text-center">
+            <p className="text-sm font-medium text-[#101828]">
+              Product categories are being updated.
+            </p>
+            <p className="mt-1 text-xs text-[#667085]">
+              Browse our catalogue or submit a custom wholesale requirement.
+            </p>
+            <div className="mt-4 flex justify-center gap-2">
+              <Link href="/products">
+                <Button size="sm">Browse Products</Button>
+              </Link>
+              <Link href="/business">
+                <Button size="sm" variant="outline">
+                  Bulk Enquiry
+                </Button>
+              </Link>
+            </div>
+          </div>
+        ) : (
+          <div className="mt-4 grid grid-cols-3 gap-2.5 sm:grid-cols-5 md:grid-cols-6 lg:grid-cols-8 xl:grid-cols-10">
+            {categories.slice(0, 10).map((cat) => (
+              <Link
+                key={cat.id}
+                href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                className="group flex flex-col items-center rounded-lg border border-[#E2E8E5] bg-white p-3 text-center transition-[border-color,box-shadow] duration-200 hover:border-[#075532] hover:shadow-sm"
+              >
+                <span className="inline-flex h-12 w-12 items-center justify-center rounded-lg bg-[#F6F8F7] text-[#075532] transition-colors group-hover:bg-[#E8F5EC]">
+                  <Package className="h-6 w-6" aria-hidden="true" />
+                </span>
+                <span className="mt-2 line-clamp-2 text-[11px] font-semibold leading-tight text-[#101828] group-hover:text-[#075532] sm:text-xs">
+                  {cat.name}
+                </span>
+              </Link>
+            ))}
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}
+
+export function MarketplaceFeaturedProductsSection({
+  products,
+}: {
+  products: PublicProductSummary[];
+}) {
+  if (products.length === 0) {
+    return (
+      <section className="w-full bg-[#F6F8F7] py-5">
+        <div className="mx-auto max-w-[1440px] px-3 sm:px-6">
+          <div className="rounded-lg border border-[#E2E8E5] bg-white p-8 text-center">
+            <Package className="mx-auto h-8 w-8 text-[#075532]" aria-hidden="true" />
+            <h2 className="mt-3 text-lg font-bold text-[#101828]">
+              Published Products Coming Soon
+            </h2>
+            <p className="mx-auto mt-1 max-w-md text-xs text-[#667085]">
+              Approved factory products will appear here automatically once published. You can
+              submit a direct wholesale requirement meanwhile.
+            </p>
+            <div className="mt-4">
+              <Link href="/business">
+                <Button size="sm">Request Wholesale Quote</Button>
+              </Link>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="w-full bg-[#F6F8F7] py-5">
+      <div className="mx-auto max-w-[1440px] px-3 sm:px-6">
+        <MarketplaceFeaturedGrid products={products} />
       </div>
     </section>
   );

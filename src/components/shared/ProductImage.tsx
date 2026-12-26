@@ -50,7 +50,7 @@ export function ProductImage({
       referrerPolicy="no-referrer"
       sizes={sizes}
       onError={() => setFailedSrc(cleaned)}
-      className={cn("object-cover", className)}
+      className={cn("object-contain p-2", className)}
     />
   );
 }

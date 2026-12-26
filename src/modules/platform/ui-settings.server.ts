@@ -5,6 +5,8 @@ import { getDb } from "@/server/db/client";
 import { siteSettings } from "@/server/db/schema";
 
 export const MOBILE_FLOATING_DOCK_KEY = "mobile_floating_dock";
+export const HOMEPAGE_HERO_VARIANT_KEY = "homepage_hero_variant";
+export type HomepageHeroVariant = "marketplace" | "classic";
 
 function hasDb(): boolean {
   try {
@@ -55,4 +57,51 @@ export async function setMobileFloatingDockEnabled(enabled: boolean): Promise<bo
     });
 
   return Boolean(enabled);
+}
+
+/**
+ * Defaults to "marketplace" (new 3-column marketplace hero).
+ * Super Admin can switch to "classic" (previous dark-green brand hero) in /su/settings.
+ */
+export async function getHomepageHeroVariant(): Promise<HomepageHeroVariant> {
+  if (!hasDb()) return "marketplace";
+  try {
+    const db = getDb();
+    const [row] = await db
+      .select({ value: siteSettings.value })
+      .from(siteSettings)
+      .where(eq(siteSettings.key, HOMEPAGE_HERO_VARIANT_KEY))
+      .limit(1);
+    const val = row?.value as { variant?: unknown } | undefined;
+    return val?.variant === "classic" ? "classic" : "marketplace";
+  } catch {
+    return "marketplace";
+  }
+}
+
+export async function setHomepageHeroVariant(
+  variant: HomepageHeroVariant
+): Promise<HomepageHeroVariant> {
+  const db = getDb();
+  const normalized: HomepageHeroVariant = variant === "classic" ? "classic" : "marketplace";
+  const payload = { variant: normalized };
+
+  await db
+    .insert(siteSettings)
+    .values({
+      key: HOMEPAGE_HERO_VARIANT_KEY,
+      value: payload,
+      status: "published",
+      updatedAt: new Date(),
+    })
+    .onConflictDoUpdate({
+      target: siteSettings.key,
+      set: {
+        value: payload,
+        status: "published",
+        updatedAt: new Date(),
+      },
+    });
+
+  return normalized;
 }

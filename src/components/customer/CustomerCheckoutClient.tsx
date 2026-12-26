@@ -598,7 +598,7 @@ export function CustomerCheckoutClient({
                               src={item.imageUrl}
                               alt={item.name}
                               referrerPolicy="no-referrer"
-                              className="h-full w-full object-cover"
+                              className="h-full w-full object-contain p-1"
                             />
                           ) : (
                             <Package

@@ -1,15 +1,13 @@
 "use client";
 
-import { motion } from "framer-motion";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 import Image from "next/image";
 import React, {
   useCallback,
   useEffect,
-  useRef,
   useState,
   type HTMLAttributes,
   type KeyboardEvent,
-  type MouseEvent,
 } from "react";
 import { cn } from "@/lib/utils";
 
@@ -30,153 +28,41 @@ export interface CalendlyCarouselProps extends HTMLAttributes<HTMLDivElement> {
   pauseOnHover?: boolean;
 }
 
-type ScreenTier = "mobile" | "tablet" | "desktop";
-
-const VISIBLE_OFFSETS = [-4, -3, -2, -1, 0, 1, 2, 3, 4] as const;
-
-const TRANSITION_SPRING = {
-  type: "spring",
-  stiffness: 220,
-  damping: 26,
-  mass: 0.75,
-} as const;
-
+/**
+ * Lightweight, GPU-composited use-case carousel.
+ * Eliminates the 60fps setState rAF loop and width/height layout thrashing
+ * so transitions stay silky smooth on both mobile and desktop.
+ */
 export function CalendlyCarousel({
   items,
-  autoPlayInterval = 6000,
+  autoPlayInterval = 5500,
   pauseOnHover = false,
   className,
   ...props
 }: CalendlyCarouselProps) {
-  const containerRef = useRef<HTMLDivElement>(null);
-  const animationFrameRef = useRef<number | null>(null);
-  const lastTimeRef = useRef<number | null>(null);
-  const elapsedRef = useRef<number>(0);
-
-  const [page, setPage] = useState<number>(0);
-  const [progress, setProgress] = useState<number>(0);
-  const [isHovered, setIsHovered] = useState<boolean>(false);
-  const [tier, setTier] = useState<ScreenTier>("desktop");
-  const [viewportWidth, setViewportWidth] = useState<number>(1200);
+  const [activeIndex, setActiveIndex] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
 
   const total = items.length;
-  const activeIndex = ((page % total) + total) % total;
+
+  const goTo = useCallback(
+    (index: number) => {
+      if (total === 0) return;
+      setActiveIndex(((index % total) + total) % total);
+    },
+    [total]
+  );
+
+  const handlePrev = useCallback(() => goTo(activeIndex - 1), [activeIndex, goTo]);
+  const handleNext = useCallback(() => goTo(activeIndex + 1), [activeIndex, goTo]);
 
   useEffect(() => {
-    const handleResize = () => {
-      const width = window.innerWidth;
-      setViewportWidth(width);
-
-      if (width < 768) {
-        setTier("mobile");
-      } else if (width < 1120) {
-        setTier("tablet");
-      } else {
-        setTier("desktop");
-      }
-    };
-
-    handleResize();
-    window.addEventListener("resize", handleResize);
-
-    return () => {
-      window.removeEventListener("resize", handleResize);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (pauseOnHover && isHovered) {
-      lastTimeRef.current = null;
-      return;
-    }
-
-    const step = (timestamp: number) => {
-      if (lastTimeRef.current === null) {
-        lastTimeRef.current = timestamp;
-      }
-
-      const delta = timestamp - lastTimeRef.current;
-      lastTimeRef.current = timestamp;
-      elapsedRef.current += delta;
-
-      if (elapsedRef.current >= autoPlayInterval) {
-        elapsedRef.current = 0;
-        lastTimeRef.current = null;
-        setProgress(0);
-        setPage((curr) => curr + 1);
-        return;
-      }
-
-      setProgress(Math.min((elapsedRef.current / autoPlayInterval) * 100, 100));
-      animationFrameRef.current = requestAnimationFrame(step);
-    };
-
-    animationFrameRef.current = requestAnimationFrame(step);
-
-    return () => {
-      if (animationFrameRef.current !== null) {
-        cancelAnimationFrame(animationFrameRef.current);
-      }
-      lastTimeRef.current = null;
-    };
-  }, [page, pauseOnHover, isHovered, autoPlayInterval]);
-
-  const handlePrev = useCallback(() => {
-    elapsedRef.current = 0;
-    lastTimeRef.current = null;
-    setProgress(0);
-    setPage((curr) => curr - 1);
-  }, []);
-
-  const handleNext = useCallback(() => {
-    elapsedRef.current = 0;
-    lastTimeRef.current = null;
-    setProgress(0);
-    setPage((curr) => curr + 1);
-  }, []);
-
-  const handleSelectTab = (event: MouseEvent<HTMLButtonElement>) => {
-    const indexStr = event.currentTarget.dataset.index;
-
-    if (indexStr !== undefined) {
-      const targetIdx = Number.parseInt(indexStr, 10);
-      let diff = targetIdx - activeIndex;
-
-      if (diff > total / 2) {
-        diff -= total;
-      } else if (diff < -total / 2) {
-        diff += total;
-      }
-
-      elapsedRef.current = 0;
-      lastTimeRef.current = null;
-      setProgress(0);
-      setPage((curr) => curr + diff);
-    }
-  };
-
-  const handleSelectCard = (event: MouseEvent<HTMLDivElement>) => {
-    const offsetStr = event.currentTarget.dataset.offset;
-
-    if (offsetStr !== undefined) {
-      const offset = Number.parseInt(offsetStr, 10);
-
-      if (offset !== 0) {
-        elapsedRef.current = 0;
-        lastTimeRef.current = null;
-        setProgress(0);
-        setPage((curr) => curr + offset);
-      }
-    }
-  };
-
-  const handleMouseEnter = () => {
-    setIsHovered(true);
-  };
-
-  const handleMouseLeave = () => {
-    setIsHovered(false);
-  };
+    if (total <= 1 || (pauseOnHover && isHovered)) return;
+    const timer = window.setTimeout(() => {
+      setActiveIndex((curr) => (curr + 1) % total);
+    }, autoPlayInterval);
+    return () => window.clearTimeout(timer);
+  }, [activeIndex, autoPlayInterval, isHovered, pauseOnHover, total]);
 
   const handleKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {
     if (event.key === "ArrowLeft") {
@@ -186,24 +72,26 @@ export function CalendlyCarousel({
     }
   };
 
-  const activeDimensions = {
-    desktop: { width: 762, height: 513 },
-    tablet: { width: 560, height: 440 },
-    mobile: { width: Math.min(340, viewportWidth - 56), height: 490 },
-  }[tier];
+  if (total === 0) return null;
+
+  const getItem = (offset: number) => items[(((activeIndex + offset) % total) + total) % total]!;
+  const current = getItem(0);
+  const prev1 = getItem(-1);
+  const next1 = getItem(1);
+  const prev2 = getItem(-2);
+  const next2 = getItem(2);
 
   return (
     <div
-      ref={containerRef}
       role="region"
       aria-roledescription="carousel"
       aria-label="Packaging solutions showcase"
       tabIndex={0}
       onKeyDown={handleKeyDown}
-      onMouseEnter={handleMouseEnter}
-      onMouseLeave={handleMouseLeave}
+      onMouseEnter={() => setIsHovered(true)}
+      onMouseLeave={() => setIsHovered(false)}
       className={cn(
-        "relative mx-auto flex w-full max-w-[1240px] flex-col items-center overflow-hidden py-4 select-none outline-none",
+        "relative mx-auto flex w-full max-w-[1240px] flex-col items-center py-4 outline-none select-none",
         className
       )}
       {...props}
@@ -212,445 +100,179 @@ export function CalendlyCarousel({
         id="carousel-view-panel"
         role="tabpanel"
         aria-live="polite"
-        className="relative flex w-full items-center justify-center"
-        style={{ height: activeDimensions.height }}
+        className="flex w-full items-center justify-center gap-3 md:gap-4"
       >
-        {VISIBLE_OFFSETS.map((offset) => {
-          const virtualIndex = page + offset;
-          const itemIndex = ((virtualIndex % total) + total) % total;
-          const item = items[itemIndex];
-          const isActive = offset === 0;
+        {/* Outer left preview (desktop only) */}
+        {total > 3 && (
+          <button
+            type="button"
+            onClick={() => goTo(activeIndex - 2)}
+            aria-label={`View ${prev2.stat}`}
+            className="relative hidden h-[180px] w-[68px] shrink-0 overflow-hidden rounded-[22px] border border-border/80 bg-surface p-1.5 shadow-sm transition-transform duration-300 ease-out hover:scale-[1.03] xl:block"
+          >
+            <div className="relative size-full overflow-hidden rounded-[16px] bg-muted-surface">
+              <Image
+                src={prev2.defaultImage}
+                alt={prev2.alt || prev2.author}
+                fill
+                sizes="68px"
+                className="object-cover"
+              />
+            </div>
+          </button>
+        )}
 
-          const getVariant = () => {
-            if (tier === "mobile") {
-              const activeW = activeDimensions.width;
-              const activeH = activeDimensions.height;
-              const gap = 16;
-              const peekW = 60;
-              const peekH = 410;
+        {/* Inner left preview (tablet & desktop) */}
+        {total > 1 && (
+          <button
+            type="button"
+            onClick={handlePrev}
+            aria-label={`Previous slide: ${prev1.stat}`}
+            className="relative hidden h-[300px] w-[88px] shrink-0 overflow-hidden rounded-[26px] border border-border/80 bg-surface p-2 shadow-sm transition-transform duration-300 ease-out hover:scale-[1.02] md:block lg:h-[340px] lg:w-[104px]"
+          >
+            <div className="relative size-full overflow-hidden rounded-[18px] bg-muted-surface">
+              <Image
+                src={prev1.defaultImage}
+                alt={prev1.alt || prev1.author}
+                fill
+                sizes="104px"
+                className="object-cover"
+              />
+            </div>
+          </button>
+        )}
 
-              if (offset === 0) {
-                return {
-                  x: -activeW / 2,
-                  y: -activeH / 2,
-                  width: activeW,
-                  height: activeH,
-                  opacity: 1,
-                  zIndex: 0,
-                  pointerEvents: "auto" as const,
-                };
-              }
+        {/* Active Center Card */}
+        <article
+          key={current.id}
+          className="relative flex w-full max-w-[760px] flex-col overflow-hidden rounded-[24px] border border-border/80 bg-surface shadow-[0_10px_30px_rgba(15,23,42,0.08),0_4px_12px_rgba(15,23,42,0.05)] transition-opacity duration-300 ease-out sm:rounded-[28px] md:h-[420px] md:flex-row"
+        >
+          <div className="flex flex-1 flex-col justify-between gap-4 p-5 sm:p-7 md:p-8">
+            <div>
+              <h3 className="font-heading text-xl font-bold leading-tight tracking-tight text-foreground sm:text-2xl lg:text-3xl">
+                {current.stat}
+              </h3>
+              <p className="mt-3 text-sm leading-relaxed text-muted-foreground sm:text-base">
+                {current.quote}
+              </p>
+            </div>
 
-              if (offset === -1) {
-                return {
-                  x: -activeW / 2 - gap - peekW,
-                  y: -peekH / 2,
-                  width: peekW,
-                  height: peekH,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              }
+            <div className="flex flex-col items-start gap-1.5 pt-2">
+              <span className="inline-flex w-fit items-center rounded-md bg-brand-light-green px-2.5 py-1 text-xs font-semibold text-brand-primary">
+                {current.author}
+              </span>
+              <span className="inline-flex w-fit max-w-full items-center rounded-md bg-muted-surface px-2.5 py-1 text-[11px] font-medium text-muted-foreground sm:text-xs">
+                <span className="truncate">{current.role}</span>
+              </span>
+            </div>
+          </div>
 
-              if (offset === 1) {
-                return {
-                  x: activeW / 2 + gap,
-                  y: -peekH / 2,
-                  width: peekW,
-                  height: peekH,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              }
+          <div className="relative aspect-[16/10] w-full shrink-0 overflow-hidden bg-muted-surface md:aspect-auto md:h-full md:w-[44%]">
+            <Image
+              src={current.selectedImage}
+              alt={current.alt || current.author}
+              fill
+              sizes="(max-width: 768px) 100vw, 340px"
+              className="object-cover"
+            />
+          </div>
 
-              return {
-                x: offset < 0 ? -activeW / 2 - 220 : activeW / 2 + 220,
-                y: -peekH / 2,
-                width: peekW,
-                height: peekH,
-                opacity: 0,
-                zIndex: 0,
-                pointerEvents: "none" as const,
-              };
-            }
-
-            if (tier === "tablet") {
-              const activeW = 560;
-              const activeH = 440;
-              const gap = 18;
-              const sideW = 100;
-              const sideH = 340;
-
-              if (offset === 0) {
-                return {
-                  x: -activeW / 2,
-                  y: -activeH / 2,
-                  width: activeW,
-                  height: activeH,
-                  opacity: 1,
-                  zIndex: 0,
-                  pointerEvents: "auto" as const,
-                };
-              }
-
-              if (offset === -1) {
-                return {
-                  x: -activeW / 2 - gap - sideW,
-                  y: -sideH / 2,
-                  width: sideW,
-                  height: sideH,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              }
-
-              if (offset === 1) {
-                return {
-                  x: activeW / 2 + gap,
-                  y: -sideH / 2,
-                  width: sideW,
-                  height: sideH,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              }
-
-              return {
-                x: offset < 0 ? -activeW / 2 - 240 : activeW / 2 + 240,
-                y: -sideH / 2,
-                width: 74,
-                height: 205,
-                opacity: 0,
-                zIndex: 0,
-                pointerEvents: "none" as const,
-              };
-            }
-
-            switch (offset) {
-              case 0:
-                return {
-                  x: -381,
-                  y: -256.5,
-                  width: 762,
-                  height: 513,
-                  opacity: 1,
-                  zIndex: 0,
-                  pointerEvents: "auto" as const,
-                };
-              case -1:
-                return {
-                  x: -506,
-                  y: -172,
-                  width: 105,
-                  height: 344,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              case 1:
-                return {
-                  x: 401,
-                  y: -172,
-                  width: 105,
-                  height: 344,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              case -2:
-                return {
-                  x: -596,
-                  y: -102.5,
-                  width: 74,
-                  height: 205,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              case 2:
-                return {
-                  x: 522,
-                  y: -102.5,
-                  width: 74,
-                  height: 205,
-                  opacity: 1,
-                  zIndex: 100,
-                  pointerEvents: "auto" as const,
-                };
-              case -3:
-                return {
-                  x: -720,
-                  y: -102.5,
-                  width: 74,
-                  height: 205,
-                  opacity: 0,
-                  zIndex: 0,
-                  pointerEvents: "none" as const,
-                };
-              case 3:
-                return {
-                  x: 646,
-                  y: -102.5,
-                  width: 74,
-                  height: 205,
-                  opacity: 0,
-                  zIndex: 0,
-                  pointerEvents: "none" as const,
-                };
-              default:
-                return {
-                  x: offset < 0 ? -860 : 860,
-                  y: -102.5,
-                  width: 74,
-                  height: 205,
-                  opacity: 0,
-                  zIndex: 0,
-                  pointerEvents: "none" as const,
-                };
-            }
-          };
-
-          return (
-            <motion.div
-              key={virtualIndex}
-              data-offset={offset}
-              onClick={handleSelectCard}
-              initial={false}
-              animate={getVariant()}
-              transition={TRANSITION_SPRING}
-              style={{
-                position: "absolute",
-                left: "50%",
-                top: "50%",
-                willChange: "transform",
-              }}
-              className={cn(
-                "overflow-visible rounded-[28px] border border-border/80 bg-surface text-foreground shadow-[0_10px_30px_rgba(15,23,42,0.08),0_4px_12px_rgba(15,23,42,0.06)] sm:rounded-[32px]",
-                !isActive && "cursor-pointer"
-              )}
-            >
-              {offset === -1 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 bottom-0 z-[100] flex items-center text-surface"
-                  style={{
-                    width: 22,
-                    height: 42,
-                    margin: "auto 0",
-                    left: "calc(100% - 1px)",
-                  }}
-                >
-                  <svg
-                    viewBox="0 0 20 37.3338"
-                    preserveAspectRatio="none"
-                    className="block size-full overflow-visible fill-current"
-                  >
-                    <path d="M0 0C0 0 1.2422 13.5759 10 13.5759C18.7578 13.5759 20 0 20 0V37.3338C20 37.3338 18.7578 23.7578 10 23.7578C1.2422 23.7578 0 37.3338 0 37.3338V0Z" />
-                  </svg>
-                </div>
-              )}
-
-              {offset === 1 && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 bottom-0 z-[100] flex items-center text-surface"
-                  style={{
-                    width: 22,
-                    height: 42,
-                    margin: "auto 0",
-                    right: "calc(100% - 1px)",
-                  }}
-                >
-                  <svg
-                    viewBox="0 0 20 37.3338"
-                    preserveAspectRatio="none"
-                    className="block size-full overflow-visible fill-current"
-                  >
-                    <path d="M0 0C0 0 1.2422 13.5759 10 13.5759C18.7578 13.5759 20 0 20 0V37.3338C20 37.3338 18.7578 23.7578 10 23.7578C1.2422 23.7578 0 37.3338 0 37.3338V0Z" />
-                  </svg>
-                </div>
-              )}
-
-              {offset === -2 && tier === "desktop" && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 bottom-0 z-[100] flex items-center text-surface"
-                  style={{
-                    width: 18,
-                    height: 28,
-                    margin: "auto 0",
-                    left: "calc(100% - 1px)",
-                  }}
-                >
-                  <svg
-                    viewBox="0 0 16 28"
-                    preserveAspectRatio="none"
-                    className="block size-full overflow-visible fill-current"
-                  >
-                    <path d="M0 0C0 0 0.993759 10.1818 8 10.1818C15.0062 10.1818 16 0 16 0V28C16 28 15.0062 17.8182 8 17.8182C0.993759 17.8182 0 28 0 28V0Z" />
-                  </svg>
-                </div>
-              )}
-
-              {offset === 2 && tier === "desktop" && (
-                <div
-                  aria-hidden="true"
-                  className="pointer-events-none absolute top-0 bottom-0 z-[100] flex items-center text-surface"
-                  style={{
-                    width: 18,
-                    height: 28,
-                    margin: "auto 0",
-                    right: "calc(100% - 1px)",
-                  }}
-                >
-                  <svg
-                    viewBox="0 0 16 28"
-                    preserveAspectRatio="none"
-                    className="block size-full overflow-visible fill-current"
-                  >
-                    <path d="M0 0C0 0 0.993759 10.1818 8 10.1818C15.0062 10.1818 16 0 16 0V28C16 28 15.0062 17.8182 8 17.8182C0.993759 17.8182 0 28 0 28V0Z" />
-                  </svg>
-                </div>
-              )}
-
-              <div
-                className="relative size-full overflow-hidden"
-                style={{ borderRadius: "inherit" }}
+          {/* Mobile prev/next arrows */}
+          {total > 1 && (
+            <div className="absolute right-3 top-3 flex gap-1.5 md:hidden">
+              <button
+                type="button"
+                onClick={handlePrev}
+                aria-label="Previous slide"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white/95 text-foreground shadow-sm"
               >
-                <motion.div
-                  initial={false}
-                  animate={{ opacity: isActive ? 0 : 1 }}
-                  transition={{ duration: 0.22, ease: "easeOut" }}
-                  className={cn("absolute inset-0 p-2", isActive && "pointer-events-none")}
-                >
-                  <div className="relative size-full overflow-hidden rounded-[20px] bg-muted-surface sm:rounded-[24px]">
-                    <Image
-                      alt={item.alt || item.author}
-                      src={item.defaultImage}
-                      fill
-                      unoptimized
-                      draggable={false}
-                      style={{ objectFit: "cover" }}
-                      className="size-full object-cover"
-                    />
-                  </div>
-                </motion.div>
+                <ChevronLeft className="h-4 w-4" aria-hidden="true" />
+              </button>
+              <button
+                type="button"
+                onClick={handleNext}
+                aria-label="Next slide"
+                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-border bg-white/95 text-foreground shadow-sm"
+              >
+                <ChevronRight className="h-4 w-4" aria-hidden="true" />
+              </button>
+            </div>
+          )}
+        </article>
 
-                <div
-                  className="absolute"
-                  style={{
-                    left: "50%",
-                    top: "50%",
-                    width: activeDimensions.width,
-                    height: activeDimensions.height,
-                    transform: "translate(-50%, -50%)",
-                  }}
-                >
-                  <motion.div
-                    initial={false}
-                    animate={{
-                      opacity: isActive ? 1 : 0,
-                      x: isActive ? 0 : offset < 0 ? -822 : 822,
-                    }}
-                    transition={TRANSITION_SPRING}
-                    className={cn(
-                      "flex size-full flex-col gap-3 p-4 sm:gap-4 sm:p-5 md:flex-row md:gap-6 md:p-6 lg:p-7",
-                      !isActive && "pointer-events-none"
-                    )}
-                  >
-                    <div className="flex min-w-0 flex-1 flex-col items-center justify-between gap-2 py-1 text-center sm:gap-3 md:items-start md:text-left">
-                      <h3
-                        title={item.stat}
-                        className="w-full font-heading text-lg leading-tight font-bold tracking-tight text-foreground sm:text-2xl md:text-3xl lg:text-4xl"
-                      >
-                        {item.stat}
-                      </h3>
+        {/* Inner right preview (tablet & desktop) */}
+        {total > 1 && (
+          <button
+            type="button"
+            onClick={handleNext}
+            aria-label={`Next slide: ${next1.stat}`}
+            className="relative hidden h-[300px] w-[88px] shrink-0 overflow-hidden rounded-[26px] border border-border/80 bg-surface p-2 shadow-sm transition-transform duration-300 ease-out hover:scale-[1.02] md:block lg:h-[340px] lg:w-[104px]"
+          >
+            <div className="relative size-full overflow-hidden rounded-[18px] bg-muted-surface">
+              <Image
+                src={next1.defaultImage}
+                alt={next1.alt || next1.author}
+                fill
+                sizes="104px"
+                className="object-cover"
+              />
+            </div>
+          </button>
+        )}
 
-                      <div className="relative my-auto w-full min-w-0 py-1">
-                        <p className="text-xs leading-snug text-muted-foreground sm:text-base md:text-lg">
-                          {item.quote}
-                        </p>
-                      </div>
-
-                      <div className="flex w-full max-w-full min-w-0 items-center justify-center overflow-hidden md:items-start md:justify-start">
-                        <div className="flex max-w-full min-w-0 flex-col items-center md:items-start">
-                          <span className="inline-flex w-fit shrink-0 items-center justify-center rounded-[4px] bg-brand-light-green px-2.5 py-1 text-[11px] font-medium text-brand-primary select-none sm:text-xs">
-                            <span className="font-semibold whitespace-nowrap">{item.author}</span>
-                          </span>
-
-                          <div className="relative z-10 -my-[1px] flex h-[6px] shrink-0 items-center justify-center px-3 text-brand-light-green md:justify-start">
-                            <svg
-                              className="block shrink-0 overflow-visible fill-current"
-                              preserveAspectRatio="none"
-                              viewBox="0 -2 14 12"
-                              width="14"
-                              height="10"
-                            >
-                              <path d="M0 -2 V0 C0 0 5.09091 0.49688 5.09091 4 C5.09091 7.50312 0 8 0 8 V10 H14 V8 C14 8 8.90909 7.50312 8.90909 4 C8.90909 0.49688 14 0 14 0 V-2 Z" />
-                            </svg>
-                          </div>
-
-                          <span className="inline-flex w-fit max-w-full items-center justify-center rounded-[4px] bg-brand-light-green px-2.5 py-1 text-[10px] font-medium text-muted-foreground select-none sm:text-xs">
-                            <span title={item.role} className="truncate">
-                              {item.role}
-                            </span>
-                          </span>
-                        </div>
-                      </div>
-                    </div>
-
-                    <div className="relative max-h-[220px] w-full flex-1 shrink-0 overflow-hidden rounded-[18px] bg-muted-surface sm:rounded-[22px] md:h-full md:max-h-none md:w-[clamp(180px,44%,330px)] md:flex-initial">
-                      <Image
-                        alt={item.alt || item.author}
-                        src={item.selectedImage}
-                        fill
-                        unoptimized
-                        draggable={false}
-                        style={{ objectFit: "cover" }}
-                        className="size-full object-cover"
-                      />
-                    </div>
-                  </motion.div>
-                </div>
-              </div>
-            </motion.div>
-          );
-        })}
+        {/* Outer right preview (desktop only) */}
+        {total > 3 && (
+          <button
+            type="button"
+            onClick={() => goTo(activeIndex + 2)}
+            aria-label={`View ${next2.stat}`}
+            className="relative hidden h-[180px] w-[68px] shrink-0 overflow-hidden rounded-[22px] border border-border/80 bg-surface p-1.5 shadow-sm transition-transform duration-300 ease-out hover:scale-[1.03] xl:block"
+          >
+            <div className="relative size-full overflow-hidden rounded-[16px] bg-muted-surface">
+              <Image
+                src={next2.defaultImage}
+                alt={next2.alt || next2.author}
+                fill
+                sizes="68px"
+                className="object-cover"
+              />
+            </div>
+          </button>
+        )}
       </div>
 
+      {/* Pure CSS Progress Indicators (zero JS animation frames) */}
       <div role="tablist" aria-label="Use cases" className="mt-5 flex items-center gap-1.5">
         {items.map((item, idx) => {
           const isSelected = idx === activeIndex;
-
           return (
             <button
               key={item.id}
               type="button"
               role="tab"
-              data-index={idx}
               id={`carousel-tab-${idx}`}
               aria-controls="carousel-view-panel"
-              onClick={handleSelectTab}
               aria-selected={isSelected}
-              aria-label={`Use case ${idx + 1}`}
+              aria-label={`Use case ${idx + 1}: ${item.stat}`}
               tabIndex={isSelected ? 0 : -1}
+              onClick={() => goTo(idx)}
               className={cn(
-                "h-[8px] cursor-pointer overflow-hidden rounded-[3px] border-0 p-0 transition-[width] duration-300 ease-out outline-none focus-visible:ring-2 focus-visible:ring-brand-primary/40",
+                "h-2 cursor-pointer overflow-hidden rounded-full border-0 p-0 outline-none transition-[width] duration-300 ease-out focus-visible:ring-2 focus-visible:ring-brand-primary/40",
                 isSelected
-                  ? "w-[80px] bg-brand-light-green"
-                  : "w-[8px] bg-brand-light-green hover:bg-brand-primary/40"
+                  ? "w-16 bg-brand-light-green sm:w-20"
+                  : "w-2 bg-brand-light-green hover:bg-brand-primary/40"
               )}
             >
               {isSelected && (
                 <div
-                  className="h-full rounded-[3px] bg-brand-primary"
+                  key={`${activeIndex}-${isHovered ? "paused" : "run"}`}
+                  className="h-full origin-left rounded-full bg-brand-primary"
                   style={{
-                    transformOrigin: "0% 50%",
-                    transform: `scaleX(${progress / 100})`,
+                    transform: isHovered ? "scaleX(1)" : undefined,
+                    animation:
+                      pauseOnHover && isHovered
+                        ? "none"
+                        : `carousel-progress ${autoPlayInterval}ms linear forwards`,
                   }}
                 />
               )}
@@ -658,6 +280,17 @@ export function CalendlyCarousel({
           );
         })}
       </div>
+
+      <style jsx>{`
+        @keyframes carousel-progress {
+          from {
+            transform: scaleX(0);
+          }
+          to {
+            transform: scaleX(1);
+          }
+        }
+      `}</style>
     </div>
   );
 }
