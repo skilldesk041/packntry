@@ -7,16 +7,28 @@ import {
   CheckCircle2,
   ChevronDown,
   ClipboardCheck,
+  FileText,
+  Heart,
   Layers,
+  MapPin,
   Maximize2,
   MessageCircle,
+  Minus,
   Package,
+  Plus,
   Share2,
+  ShieldCheck,
+  ShoppingCart,
+  Store,
+  Truck,
   X,
+  Zap,
 } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
-import { useEffect, useState } from "react";
+import { useRouter } from "next/navigation";
+import { useEffect, useState, type FormEvent } from "react";
+import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { KeyValueList } from "@/components/data-display/DetailView";
 import { EnquiryForm } from "@/components/public/EnquiryForm";
 import { Button } from "@/components/ui/Button";
@@ -26,7 +38,9 @@ import type {
   PublicProductSummary,
 } from "@/modules/commerce/public-catalogue";
 
-type DetailTab = "description" | "specifications" | "packaging";
+type DetailTab = "description" | "specifications" | "packaging" | "seller" | "shipping";
+
+const PIN_REGEX = /^[1-9]\d{5}$/;
 
 export function ProductDetailClient({
   product,
@@ -37,18 +51,35 @@ export function ProductDetailClient({
   related: PublicProductSummary[];
   whatsappNumber: string | null;
 }) {
+  const router = useRouter();
+  const { addItem } = useCustomerCart();
+
   const [selectedImageIdx, setSelectedImageIdx] = useState(0);
+  const [imageErrorUrls, setImageErrorUrls] = useState<Set<string>>(() => new Set());
   const [lightboxOpen, setLightboxOpen] = useState(false);
   const [selectedVariant, setSelectedVariant] = useState(product.variants[0] ?? "");
-  const [orderUnit, setOrderUnit] = useState("Carton");
-  const [quantity, setQuantity] = useState("1");
+  const [quantity, setQuantity] = useState(1);
   const [activeTab, setActiveTab] = useState<DetailTab>("description");
   const [mobileAccordion, setMobileAccordion] = useState<DetailTab | null>("description");
   const [enquiryModalOpen, setEnquiryModalOpen] = useState(false);
   const [copiedLink, setCopiedLink] = useState(false);
+  const [addedToCart, setAddedToCart] = useState(false);
+  const [wishlisted, setWishlisted] = useState(false);
+  const [wishlistNotice, setWishlistNotice] = useState<string | null>(null);
+
+  // Delivery PIN code check state
+  const [pincode, setPincode] = useState("");
+  const [pinStatus, setPinStatus] = useState<{ type: "ok" | "error"; message: string } | null>(
+    null
+  );
 
   const images = product.images;
   const activeImage = images[selectedImageIdx] ?? null;
+  const activeImageFailed = activeImage ? imageErrorUrls.has(activeImage.url) : false;
+
+  const numericPrice = Number(product.publicPriceInr ?? 0);
+  const hasOnlinePrice = Number.isFinite(numericPrice) && numericPrice > 0;
+  const estimatedSubtotal = hasOnlinePrice ? numericPrice * quantity : 0;
 
   useEffect(() => {
     if (!lightboxOpen && !enquiryModalOpen) return;
@@ -68,38 +99,122 @@ export function ProductDetailClient({
     return () => document.removeEventListener("keydown", onKeyDown);
   }, [enquiryModalOpen, images.length, lightboxOpen]);
 
+  function markImageFailed(url: string) {
+    setImageErrorUrls((prev) => {
+      if (prev.has(url)) return prev;
+      const next = new Set(prev);
+      next.add(url);
+      return next;
+    });
+  }
+
+  function handleAddToCart() {
+    if (!hasOnlinePrice) return;
+    addItem(
+      {
+        productId: product.id,
+        slug: product.slug,
+        name: selectedVariant ? `${product.name} (${selectedVariant})` : product.name,
+        priceInr: numericPrice,
+        imageUrl: images[0]?.url ?? null,
+      },
+      quantity
+    );
+    setAddedToCart(true);
+    setTimeout(() => setAddedToCart(false), 1800);
+  }
+
+  function handleBuyNow() {
+    if (!hasOnlinePrice) {
+      setEnquiryModalOpen(true);
+      return;
+    }
+    addItem(
+      {
+        productId: product.id,
+        slug: product.slug,
+        name: selectedVariant ? `${product.name} (${selectedVariant})` : product.name,
+        priceInr: numericPrice,
+        imageUrl: images[0]?.url ?? null,
+      },
+      quantity
+    );
+    router.push("/customer/checkout");
+  }
+
+  async function handleWishlistToggle() {
+    setWishlistNotice(null);
+    try {
+      const res = await fetch("/api/customer/wishlist", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ productId: product.id }),
+      });
+      if (res.status === 401 || res.status === 403) {
+        setWishlistNotice("Sign in to save items to your wishlist.");
+        return;
+      }
+      const json = (await res.json().catch(() => ({}))) as { data?: { saved?: boolean } };
+      if (res.ok) {
+        setWishlisted(Boolean(json.data?.saved));
+      }
+    } catch {
+      setWishlistNotice("Unable to update wishlist right now.");
+    }
+  }
+
+  function handlePinCheck(e: FormEvent) {
+    e.preventDefault();
+    const cleaned = pincode.trim();
+    if (!PIN_REGEX.test(cleaned)) {
+      setPinStatus({ type: "error", message: "Enter a valid 6-digit Indian PIN code." });
+      return;
+    }
+    setPinStatus({
+      type: "ok",
+      message: `PIN ${cleaned} recorded. Exact shipping charges & dispatch schedule are confirmed during checkout.`,
+    });
+  }
+
   function handleShare() {
     const url = typeof window !== "undefined" ? window.location.href : "";
-    if (!url) return;
-    if (navigator.clipboard) {
-      navigator.clipboard.writeText(url).then(() => {
-        setCopiedLink(true);
-        setTimeout(() => setCopiedLink(false), 2000);
-      });
-    }
+    if (!url || !navigator.clipboard) return;
+    navigator.clipboard.writeText(url).then(() => {
+      setCopiedLink(true);
+      setTimeout(() => setCopiedLink(false), 2000);
+    });
   }
 
   const cleanWhatsapp = whatsappNumber ? whatsappNumber.replace(/[^\d]/g, "") : "";
   const whatsappUrl =
     cleanWhatsapp.length >= 10
       ? `https://wa.me/${cleanWhatsapp}?text=${encodeURIComponent(
-          `Hello Packntry, I am interested in ${product.name}${selectedVariant ? ` (${selectedVariant})` : ""} — Quantity: ${quantity} ${orderUnit}. Please share quotation details.`
+          `Hello Packntry, I am interested in ${product.name}${selectedVariant ? ` (${selectedVariant})` : ""} — Quantity: ${quantity}. Please share quotation details.`
         )}`
       : null;
 
   const quickSpecs = [
     ...(product.materialInfo ? [{ label: "Material", value: product.materialInfo }] : []),
-    ...product.specifications.slice(0, 3),
-  ];
+    ...(product.packagingInfo ? [{ label: "Packaging", value: product.packagingInfo }] : []),
+    ...product.specifications.slice(0, 2),
+  ].slice(0, 4);
 
   const enquirySubject = `${product.name}${selectedVariant ? ` (${selectedVariant})` : ""}`;
 
+  const tabs: Array<{ id: DetailTab; label: string; icon: typeof Layers }> = [
+    { id: "description", label: "Description", icon: Layers },
+    { id: "specifications", label: "Specifications", icon: ClipboardCheck },
+    { id: "packaging", label: "Packaging & MOQ", icon: Package },
+    { id: "seller", label: "Seller Information", icon: Store },
+    { id: "shipping", label: "Shipping & Returns", icon: Truck },
+  ];
+
   return (
-    <div className="space-y-10 pb-20 lg:pb-0">
+    <div className="space-y-8 pb-24 lg:pb-0">
       {/* Main 3-Column Product Detail Grid */}
-      <div className="grid grid-cols-1 gap-8 lg:grid-cols-12">
-        {/* Left: Image Gallery */}
-        <div className="lg:col-span-5">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left Column (~36%): Product Gallery */}
+        <div className="lg:col-span-4">
           <div className="flex flex-col-reverse gap-3 sm:flex-row">
             {images.length > 1 && (
               <div className="flex gap-2 overflow-x-auto sm:flex-col sm:overflow-visible">
@@ -110,7 +225,7 @@ export function ProductDetailClient({
                     onClick={() => setSelectedImageIdx(idx)}
                     aria-label={`View image ${idx + 1}`}
                     className={cn(
-                      "relative h-16 w-16 shrink-0 overflow-hidden rounded-[var(--radius-md)] border bg-surface transition-colors",
+                      "relative h-16 w-16 shrink-0 overflow-hidden rounded-lg border bg-surface transition-colors",
                       selectedImageIdx === idx
                         ? "border-brand-primary ring-2 ring-brand-primary/20"
                         : "border-border hover:border-brand-primary/60"
@@ -120,7 +235,10 @@ export function ProductDetailClient({
                       src={img.url}
                       alt={img.alt || `${product.name} thumbnail ${idx + 1}`}
                       fill
+                      unoptimized={/^https?:\/\//i.test(img.url)}
+                      referrerPolicy="no-referrer"
                       sizes="64px"
+                      onError={() => markImageFailed(img.url)}
                       className="object-cover"
                     />
                   </button>
@@ -128,31 +246,36 @@ export function ProductDetailClient({
               </div>
             )}
 
-            <div className="relative flex-1 overflow-hidden rounded-[var(--radius-xl)] border border-border bg-surface">
-              <div className="relative aspect-square w-full bg-muted-surface">
-                {activeImage ? (
+            <div className="relative flex-1 overflow-hidden rounded-xl border border-border bg-white">
+              <div className="relative aspect-square w-full bg-[#F8FAF8]">
+                {activeImage && !activeImageFailed ? (
                   <Image
                     src={activeImage.url}
                     alt={activeImage.alt || product.name}
                     fill
                     priority
-                    sizes="(max-width: 1024px) 100vw, 460px"
-                    className="object-cover transition-opacity duration-200"
+                    unoptimized={/^https?:\/\//i.test(activeImage.url)}
+                    referrerPolicy="no-referrer"
+                    sizes="(max-width: 1024px) 100vw, 420px"
+                    onError={() => markImageFailed(activeImage.url)}
+                    className="object-cover transition-transform duration-300 hover:scale-105"
                   />
                 ) : (
                   <div className="flex h-full flex-col items-center justify-center gap-2 text-muted-foreground">
-                    <Package className="h-12 w-12" aria-hidden="true" />
-                    <span className="text-xs">Product image pending publication</span>
+                    <Package className="h-12 w-12 opacity-60" aria-hidden="true" />
+                    <span className="text-xs">
+                      {activeImage ? "Image unavailable" : "No image uploaded yet"}
+                    </span>
                   </div>
                 )}
               </div>
 
-              {activeImage && (
+              {activeImage && !activeImageFailed && (
                 <button
                   type="button"
                   onClick={() => setLightboxOpen(true)}
                   aria-label="Open fullscreen image preview"
-                  className="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-surface/90 text-foreground shadow-sm transition-colors hover:bg-surface"
+                  className="absolute bottom-3 right-3 inline-flex h-9 w-9 items-center justify-center rounded-full border border-border bg-white/95 text-foreground shadow-sm transition-colors hover:bg-white"
                 >
                   <Maximize2 className="h-4 w-4" aria-hidden="true" />
                 </button>
@@ -161,16 +284,20 @@ export function ProductDetailClient({
           </div>
         </div>
 
-        {/* Center: Product Info & Variants */}
-        <div className="space-y-5 lg:col-span-4">
-          <div>
+        {/* Center Column (~38%): Product Information & Actions */}
+        <div className="space-y-4 lg:col-span-5">
+          <div className="flex flex-wrap items-center gap-2">
             <Link
               href={`/products?category=${encodeURIComponent(product.categorySlug)}`}
-              className="inline-flex rounded-full bg-brand-light-green px-3 py-1 text-xs font-semibold text-brand-primary hover:underline"
+              className="inline-flex items-center gap-1.5 rounded-full bg-emerald-50 px-3 py-1 text-xs font-semibold text-[#0E5A36] ring-1 ring-emerald-200/80 hover:underline"
             >
-              {product.categoryName}
+              <ShieldCheck className="h-3.5 w-3.5" aria-hidden="true" />
+              <span>Packntry · {product.categoryName}</span>
             </Link>
-            <h1 className="mt-3 text-2xl font-bold tracking-tight text-foreground sm:text-3xl">
+          </div>
+
+          <div>
+            <h1 className="text-2xl font-bold tracking-tight text-foreground sm:text-[28px] sm:leading-tight">
               {product.name}
             </h1>
             <p className="mt-2 text-sm leading-relaxed text-muted-foreground">
@@ -178,21 +305,54 @@ export function ProductDetailClient({
             </p>
           </div>
 
-          <div className="border-y border-border py-4">
-            <p className="text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Pricing
-            </p>
-            <p className="mt-1 tabular-nums text-2xl font-bold text-foreground">
-              {product.publicPriceInr ? formatINR(product.publicPriceInr) : "Request a Quote"}
+          {/* Pricing Card */}
+          <div className="rounded-xl border border-emerald-200/80 bg-[#F2FBF5] p-4">
+            <div className="flex flex-wrap items-baseline justify-between gap-2">
+              <div>
+                <p className="text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                  {hasOnlinePrice ? "Published Price" : "Wholesale Pricing"}
+                </p>
+                <p className="mt-0.5 text-2xl font-bold tabular-nums text-foreground sm:text-3xl">
+                  {hasOnlinePrice ? formatINR(numericPrice.toFixed(2)) : "Request a Quote"}
+                </p>
+              </div>
+              {hasOnlinePrice && (
+                <span className="inline-flex rounded-full bg-white px-2.5 py-1 text-[11px] font-semibold text-[#0E5A36] ring-1 ring-emerald-200">
+                  Direct Factory Supply
+                </span>
+              )}
+            </div>
+            <p className="mt-1.5 text-xs text-muted-foreground">
+              {hasOnlinePrice
+                ? "Need bulk carton pricing? Use Request Bulk Quotation below for custom B2B rates."
+                : "Submit your required quantity below to receive a formal factory quotation."}
             </p>
           </div>
 
+          {/* Quick Spec Grid */}
+          {quickSpecs.length > 0 && (
+            <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4">
+              {quickSpecs.map((spec) => (
+                <div
+                  key={spec.label}
+                  className="rounded-lg border border-border bg-white px-3 py-2.5"
+                >
+                  <p className="text-[10px] font-semibold uppercase tracking-wider text-muted-foreground">
+                    {spec.label}
+                  </p>
+                  <p className="mt-0.5 truncate text-xs font-bold text-foreground">{spec.value}</p>
+                </div>
+              ))}
+            </div>
+          )}
+
+          {/* Variants */}
           {product.variants.length > 0 && (
             <div>
               <p className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-                Available Sizes / Variants
+                Select Variant / Size
               </p>
-              <div className="mt-2.5 flex flex-wrap gap-2">
+              <div className="mt-2 flex flex-wrap gap-2">
                 {product.variants.map((variant) => (
                   <button
                     key={variant}
@@ -200,10 +360,10 @@ export function ProductDetailClient({
                     onClick={() => setSelectedVariant(variant)}
                     aria-pressed={selectedVariant === variant}
                     className={cn(
-                      "rounded-[var(--radius-md)] border px-3 py-1.5 text-xs font-medium transition-colors",
+                      "rounded-lg border px-3 py-1.5 text-xs font-semibold transition-colors",
                       selectedVariant === variant
-                        ? "border-brand-primary bg-brand-primary text-white"
-                        : "border-border bg-surface text-foreground hover:border-brand-primary"
+                        ? "border-[#0E5A36] bg-[#0E5A36] text-white"
+                        : "border-border bg-white text-foreground hover:border-[#0E5A36]"
                     )}
                   >
                     {variant}
@@ -213,142 +373,244 @@ export function ProductDetailClient({
             </div>
           )}
 
-          {quickSpecs.length > 0 && (
-            <div className="grid grid-cols-2 gap-3 rounded-[var(--radius-lg)] border border-border bg-surface p-4">
-              {quickSpecs.map((spec) => (
-                <div key={spec.label}>
-                  <p className="text-[11px] font-medium uppercase tracking-wider text-muted-foreground">
-                    {spec.label}
-                  </p>
-                  <p className="mt-0.5 text-sm font-semibold text-foreground">{spec.value}</p>
-                </div>
-              ))}
-            </div>
-          )}
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={handleShare}
-              className="inline-flex items-center gap-1.5 rounded-[var(--radius-md)] border border-border bg-surface px-3 py-1.5 text-xs font-medium text-muted-foreground transition-colors hover:text-foreground"
-            >
-              {copiedLink ? (
-                <>
-                  <Check className="h-3.5 w-3.5 text-success" aria-hidden="true" />
-                  <span>Link Copied</span>
-                </>
-              ) : (
-                <>
-                  <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
-                  <span>Copy Product Link</span>
-                </>
-              )}
-            </button>
-          </div>
-        </div>
-
-        {/* Right: Sticky Quote Card */}
-        <div className="lg:col-span-3">
-          <div className="rounded-[var(--radius-xl)] border border-border bg-surface p-5 shadow-sm lg:sticky lg:top-24">
-            <h2 className="text-lg font-bold text-foreground">Request a Quote</h2>
-            <p className="mt-1 text-xs text-muted-foreground">
-              Share your required quantity and packaging preference for quotation.
-            </p>
-
-            <div className="mt-4 space-y-3">
-              {selectedVariant && (
-                <div className="rounded-[var(--radius-md)] bg-background px-3 py-2 text-xs">
-                  <span className="text-muted-foreground">Selected Variant: </span>
-                  <span className="font-semibold text-foreground">{selectedVariant}</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 gap-2.5">
-                <div>
-                  <label
-                    htmlFor="quote-qty"
-                    className="block text-xs font-medium text-muted-foreground"
-                  >
-                    Quantity
-                  </label>
-                  <input
-                    id="quote-qty"
-                    type="number"
-                    min="1"
-                    value={quantity}
-                    onChange={(e) => setQuantity(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-[var(--radius-md)] border border-border bg-background px-3 text-sm tabular-nums text-foreground focus:border-brand-primary focus:outline-none"
-                  />
-                </div>
-                <div>
-                  <label
-                    htmlFor="quote-unit"
-                    className="block text-xs font-medium text-muted-foreground"
-                  >
-                    Order Unit
-                  </label>
-                  <select
-                    id="quote-unit"
-                    value={orderUnit}
-                    onChange={(e) => setOrderUnit(e.target.value)}
-                    className="mt-1 h-10 w-full rounded-[var(--radius-md)] border border-border bg-background px-2.5 text-sm text-foreground focus:border-brand-primary focus:outline-none"
-                  >
-                    <option value="Carton">Carton</option>
-                    <option value="Packet">Packet</option>
-                    <option value="Piece">Piece</option>
-                  </select>
-                </div>
+          {/* Quantity + Primary Purchase Actions */}
+          <div className="space-y-2.5 pt-1">
+            <div className="flex flex-wrap items-center gap-2.5">
+              {/* Quantity Stepper */}
+              <div className="inline-flex h-10 items-center rounded-lg border border-border bg-white">
+                <button
+                  type="button"
+                  aria-label="Decrease quantity"
+                  onClick={() => setQuantity((q) => Math.max(1, q - 1))}
+                  className="inline-flex h-full w-9 items-center justify-center text-foreground hover:bg-muted-surface"
+                >
+                  <Minus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
+                <span className="w-10 text-center text-sm font-bold tabular-nums">{quantity}</span>
+                <button
+                  type="button"
+                  aria-label="Increase quantity"
+                  onClick={() => setQuantity((q) => Math.min(1000, q + 1))}
+                  className="inline-flex h-full w-9 items-center justify-center text-foreground hover:bg-muted-surface"
+                >
+                  <Plus className="h-3.5 w-3.5" aria-hidden="true" />
+                </button>
               </div>
 
-              <Button
-                fullWidth
-                size="lg"
-                className="gap-2"
-                onClick={() => setEnquiryModalOpen(true)}
-              >
-                <span>Enquire Now</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Button>
+              {hasOnlinePrice && (
+                <button
+                  type="button"
+                  onClick={handleAddToCart}
+                  className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg border border-[#0E5A36] bg-white px-4 text-sm font-semibold text-[#0E5A36] transition-colors hover:bg-emerald-50"
+                >
+                  {addedToCart ? (
+                    <>
+                      <Check className="h-4 w-4" aria-hidden="true" />
+                      <span>Added to Cart</span>
+                    </>
+                  ) : (
+                    <>
+                      <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                      <span>Add to Cart</span>
+                    </>
+                  )}
+                </button>
+              )}
 
+              <button
+                type="button"
+                onClick={handleBuyNow}
+                className="inline-flex h-10 flex-1 items-center justify-center gap-2 rounded-lg bg-[#0E5A36] px-4 text-sm font-semibold text-white transition-colors hover:bg-[#0B472B]"
+              >
+                <Zap className="h-4 w-4" aria-hidden="true" />
+                <span>{hasOnlinePrice ? "Buy Now" : "Request Quote"}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleWishlistToggle}
+                aria-label={wishlisted ? "Remove from wishlist" : "Add to wishlist"}
+                className="inline-flex h-10 w-10 items-center justify-center rounded-lg border border-border bg-white text-muted-foreground transition-colors hover:text-rose-600"
+              >
+                <Heart
+                  className={cn("h-4 w-4", wishlisted && "fill-rose-600 text-rose-600")}
+                  aria-hidden="true"
+                />
+              </button>
+            </div>
+
+            {wishlistNotice && (
+              <p className="text-xs text-muted-foreground">
+                {wishlistNotice}{" "}
+                <Link href="/customer/login" className="font-semibold text-[#0E5A36] underline">
+                  Customer Login
+                </Link>
+              </p>
+            )}
+
+            <button
+              type="button"
+              onClick={() => setEnquiryModalOpen(true)}
+              className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg border border-emerald-700/40 bg-[#F7FBF8] px-4 text-sm font-semibold text-[#0E5A36] transition-colors hover:bg-emerald-50"
+            >
+              <FileText className="h-4 w-4" aria-hidden="true" />
+              <span>Request Bulk Quotation</span>
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </button>
+
+            <div className="flex flex-wrap items-center gap-2 pt-0.5">
+              <button
+                type="button"
+                onClick={handleShare}
+                className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground"
+              >
+                {copiedLink ? (
+                  <>
+                    <Check className="h-3.5 w-3.5 text-emerald-600" aria-hidden="true" />
+                    <span>Link Copied</span>
+                  </>
+                ) : (
+                  <>
+                    <Share2 className="h-3.5 w-3.5" aria-hidden="true" />
+                    <span>Share</span>
+                  </>
+                )}
+              </button>
               {whatsappUrl && (
                 <a
                   href={whatsappUrl}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className="inline-flex h-10 w-full items-center justify-center gap-2 rounded-[var(--radius-md)] border border-brand-primary px-4 text-sm font-medium text-brand-primary transition-colors hover:bg-brand-light-green/50"
+                  className="inline-flex items-center gap-1.5 rounded-md border border-border bg-white px-2.5 py-1 text-xs font-medium text-[#0E5A36] hover:bg-emerald-50"
                 >
-                  <MessageCircle className="h-4 w-4" aria-hidden="true" />
-                  <span>Chat on WhatsApp</span>
+                  <MessageCircle className="h-3.5 w-3.5" aria-hidden="true" />
+                  <span>WhatsApp Enquiry</span>
                 </a>
               )}
             </div>
+          </div>
+        </div>
 
-            <ul className="mt-5 space-y-2 border-t border-border pt-4 text-xs text-muted-foreground">
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-                <span>Bulk &amp; wholesale enquiries</span>
-              </li>
-              <li className="flex items-center gap-2">
-                <CheckCircle2 className="h-3.5 w-3.5 text-brand-primary" aria-hidden="true" />
-                <span>Distributor supply support</span>
-              </li>
-            </ul>
+        {/* Right Column (~26%): Sticky Purchase Panel */}
+        <div className="space-y-4 lg:col-span-3">
+          <div className="space-y-4 lg:sticky lg:top-24">
+            {/* Delivery PIN Check */}
+            <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
+              <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <MapPin className="h-4 w-4 text-[#0E5A36]" aria-hidden="true" />
+                <span>Delivery Check</span>
+              </div>
+              <p className="mt-1 text-xs text-muted-foreground">
+                Enter your 6-digit PIN code to verify delivery availability.
+              </p>
+              <form onSubmit={handlePinCheck} className="mt-3 flex gap-2">
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={6}
+                  placeholder="Enter 6-digit PIN"
+                  value={pincode}
+                  onChange={(e) => setPincode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                  className="h-9 min-w-0 flex-1 rounded-lg border border-border bg-[#F8FAF8] px-3 text-xs text-foreground focus:border-[#0E5A36] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="submit"
+                  className="h-9 shrink-0 rounded-lg bg-[#0E5A36] px-3.5 text-xs font-semibold text-white hover:bg-[#0B472B]"
+                >
+                  Check
+                </button>
+              </form>
+              {pinStatus && (
+                <p
+                  className={cn(
+                    "mt-2 text-[11px] leading-relaxed",
+                    pinStatus.type === "ok" ? "text-emerald-700" : "text-rose-600"
+                  )}
+                >
+                  {pinStatus.message}
+                </p>
+              )}
+            </div>
+
+            {/* Order Summary */}
+            <div className="rounded-xl border border-border bg-white p-4 shadow-sm">
+              <div className="flex items-center gap-2 text-sm font-bold text-foreground">
+                <ShoppingCart className="h-4 w-4 text-[#0E5A36]" aria-hidden="true" />
+                <span>Order Summary</span>
+              </div>
+              <div className="mt-3 space-y-2 border-b border-border pb-3 text-xs">
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Unit Price</span>
+                  <span className="font-semibold tabular-nums text-foreground">
+                    {hasOnlinePrice ? formatINR(numericPrice.toFixed(2)) : "On Quote"}
+                  </span>
+                </div>
+                <div className="flex justify-between">
+                  <span className="text-muted-foreground">Quantity</span>
+                  <span className="font-semibold tabular-nums text-foreground">{quantity}</span>
+                </div>
+              </div>
+              <div className="mt-3 flex items-center justify-between text-sm font-bold">
+                <span>Estimated Total</span>
+                <span className="tabular-nums text-[#0E5A36]">
+                  {hasOnlinePrice ? formatINR(estimatedSubtotal.toFixed(2)) : "On Quote"}
+                </span>
+              </div>
+              <p className="mt-1 text-[10px] text-muted-foreground">
+                Taxes &amp; shipping are calculated and verified on the server at checkout.
+              </p>
+
+              <button
+                type="button"
+                onClick={hasOnlinePrice ? handleAddToCart : () => setEnquiryModalOpen(true)}
+                className="mt-3 inline-flex h-10 w-full items-center justify-center gap-2 rounded-lg bg-[#0E5A36] px-4 text-xs font-semibold text-white transition-colors hover:bg-[#0B472B]"
+              >
+                <ShoppingCart className="h-4 w-4" aria-hidden="true" />
+                <span>
+                  {hasOnlinePrice
+                    ? addedToCart
+                      ? "Added to Cart"
+                      : "Add to Cart"
+                    : "Request Quotation"}
+                </span>
+              </button>
+            </div>
+
+            {/* Seller Information Card */}
+            <button
+              type="button"
+              onClick={() => setActiveTab("seller")}
+              className="flex w-full items-center justify-between gap-3 rounded-xl border border-border bg-white p-4 text-left shadow-sm transition-colors hover:border-[#0E5A36]/50"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-[#0E5A36]">
+                  <Store className="h-5 w-5" aria-hidden="true" />
+                </span>
+                <div className="min-w-0">
+                  <p className="text-[10px] uppercase tracking-wider text-muted-foreground">
+                    Sold by
+                  </p>
+                  <p className="truncate text-xs font-bold text-foreground">Packntry Factory</p>
+                  <p className="inline-flex items-center gap-1 text-[11px] font-medium text-emerald-700">
+                    <CheckCircle2 className="h-3 w-3" aria-hidden="true" />
+                    Direct Manufacturer
+                  </p>
+                </div>
+              </div>
+              <ArrowRight className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+            </button>
           </div>
         </div>
       </div>
 
       {/* Desktop Information Tabs */}
-      <section className="hidden rounded-[var(--radius-xl)] border border-border bg-surface lg:block">
+      <section className="hidden rounded-xl border border-border bg-white shadow-sm lg:block">
         <div
           role="tablist"
           aria-label="Product information"
-          className="flex border-b border-border px-4"
+          className="flex flex-wrap border-b border-border px-4"
         >
-          {[
-            { id: "description" as const, label: "Description", icon: Layers },
-            { id: "specifications" as const, label: "Specifications", icon: ClipboardCheck },
-            { id: "packaging" as const, label: "Packaging & Sizes", icon: Package },
-          ].map((tab) => {
+          {tabs.map((tab) => {
             const Icon = tab.icon;
             const active = activeTab === tab.id;
             return (
@@ -359,9 +621,9 @@ export function ProductDetailClient({
                 aria-selected={active}
                 onClick={() => setActiveTab(tab.id)}
                 className={cn(
-                  "inline-flex items-center gap-2 border-b-2 px-5 py-4 text-sm font-semibold transition-colors",
+                  "inline-flex items-center gap-2 border-b-2 px-4 py-3.5 text-sm font-semibold transition-colors",
                   active
-                    ? "border-brand-primary text-brand-primary"
+                    ? "border-[#0E5A36] text-[#0E5A36]"
                     : "border-transparent text-muted-foreground hover:text-foreground"
                 )}
               >
@@ -374,17 +636,36 @@ export function ProductDetailClient({
 
         <div className="p-6">
           {activeTab === "description" && (
-            <div className="prose-sm max-w-none space-y-3 text-sm leading-relaxed text-muted-foreground">
-              <h2 className="text-lg font-semibold text-foreground">Product Overview</h2>
-              <p>{product.description}</p>
+            <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+              <div className="space-y-3 lg:col-span-7">
+                <h2 className="text-base font-bold text-foreground">Product Description</h2>
+                <p className="whitespace-pre-line text-sm leading-relaxed text-muted-foreground">
+                  {product.description}
+                </p>
+              </div>
+              <div className="lg:col-span-5">
+                <h2 className="mb-3 text-base font-bold text-foreground">Quick Specifications</h2>
+                {product.specifications.length > 0 || product.materialInfo ? (
+                  <KeyValueList
+                    items={[
+                      ...(product.materialInfo
+                        ? [{ label: "Material", value: product.materialInfo }]
+                        : []),
+                      ...product.specifications,
+                    ]}
+                  />
+                ) : (
+                  <p className="text-xs text-muted-foreground">
+                    Detailed specifications are confirmed on enquiry.
+                  </p>
+                )}
+              </div>
             </div>
           )}
 
           {activeTab === "specifications" && (
             <div>
-              <h2 className="mb-4 text-lg font-semibold text-foreground">
-                Published Specifications
-              </h2>
+              <h2 className="mb-4 text-base font-bold text-foreground">Published Specifications</h2>
               {product.specifications.length > 0 || product.materialInfo ? (
                 <KeyValueList
                   items={[
@@ -403,32 +684,68 @@ export function ProductDetailClient({
           )}
 
           {activeTab === "packaging" && (
-            <div className="space-y-3">
-              <h2 className="text-lg font-semibold text-foreground">Packaging &amp; Variants</h2>
-              <p className="text-sm text-muted-foreground">
+            <div className="space-y-3 text-sm">
+              <h2 className="text-base font-bold text-foreground">Packaging &amp; MOQ</h2>
+              <p className="text-muted-foreground">
                 {product.packagingInfo ||
-                  "Packaging configuration details are confirmed during wholesale quotation."}
+                  "Packaging configuration and minimum order quantities are confirmed during quotation."}
               </p>
               {product.variants.length > 0 && (
-                <p className="text-sm text-foreground">
+                <p className="text-foreground">
                   <span className="font-semibold">Available Variants: </span>
                   {product.variants.join(", ")}
                 </p>
               )}
             </div>
           )}
+
+          {activeTab === "seller" && (
+            <div className="space-y-3 text-sm">
+              <h2 className="text-base font-bold text-foreground">Packntry Factory</h2>
+              <p className="text-muted-foreground">
+                This product is listed directly from the Packntry authorized manufacturing
+                catalogue. All orders are processed securely through Packntry Checkout.
+              </p>
+              <Link
+                href={`/products?category=${encodeURIComponent(product.categorySlug)}`}
+                className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E5A36] hover:underline"
+              >
+                Browse more {product.categoryName} →
+              </Link>
+            </div>
+          )}
+
+          {activeTab === "shipping" && (
+            <div className="space-y-3 text-sm text-muted-foreground">
+              <h2 className="text-base font-bold text-foreground">Shipping &amp; Returns</h2>
+              <p>
+                Review our official shipping schedules and return eligibility guidelines before
+                placing an order.
+              </p>
+              <div className="flex flex-wrap gap-3">
+                <Link
+                  href="/shipping-policy"
+                  className="text-xs font-semibold text-[#0E5A36] underline"
+                >
+                  Shipping Policy
+                </Link>
+                <Link
+                  href="/return-policy"
+                  className="text-xs font-semibold text-[#0E5A36] underline"
+                >
+                  Return Policy
+                </Link>
+              </div>
+            </div>
+          )}
         </div>
       </section>
 
       {/* Mobile Accordions */}
-      <section className="divide-y divide-border rounded-[var(--radius-xl)] border border-border bg-surface lg:hidden">
+      <section className="divide-y divide-border rounded-xl border border-border bg-white lg:hidden">
         {(
           [
-            {
-              id: "description" as const,
-              title: "Description",
-              body: product.description,
-            },
+            { id: "description" as const, title: "Description", body: product.description },
             {
               id: "specifications" as const,
               title: "Specifications",
@@ -439,12 +756,22 @@ export function ProductDetailClient({
             },
             {
               id: "packaging" as const,
-              title: "Packaging & Sizes",
+              title: "Packaging & MOQ",
               body:
                 product.packagingInfo ||
                 (product.variants.length > 0
                   ? `Variants: ${product.variants.join(", ")}`
                   : "Packaging details confirmed on quotation."),
+            },
+            {
+              id: "seller" as const,
+              title: "Seller Information",
+              body: "Packntry Factory — Direct manufacturer supply processed securely via Packntry.",
+            },
+            {
+              id: "shipping" as const,
+              title: "Shipping & Returns",
+              body: "Exact shipping charges and return eligibility follow Packntry Shipping & Return policies.",
             },
           ] as const
         ).map((sec) => {
@@ -455,19 +782,19 @@ export function ProductDetailClient({
                 type="button"
                 aria-expanded={isOpen}
                 onClick={() => setMobileAccordion(isOpen ? null : sec.id)}
-                className="flex w-full items-center justify-between px-5 py-4 text-left text-sm font-semibold text-foreground"
+                className="flex w-full items-center justify-between px-4 py-3.5 text-left text-sm font-semibold text-foreground"
               >
                 <span>{sec.title}</span>
                 <ChevronDown
                   className={cn(
                     "h-4 w-4 text-muted-foreground transition-transform duration-200",
-                    isOpen && "rotate-180 text-brand-primary"
+                    isOpen && "rotate-180 text-[#0E5A36]"
                   )}
                   aria-hidden="true"
                 />
               </button>
               {isOpen && (
-                <div className="px-5 pb-4 text-sm leading-relaxed text-muted-foreground">
+                <div className="px-4 pb-4 text-sm leading-relaxed text-muted-foreground">
                   {sec.body}
                 </div>
               )}
@@ -478,53 +805,55 @@ export function ProductDetailClient({
 
       {/* Related Products */}
       {related.length > 0 && (
-        <section className="border-t border-border pt-8">
+        <section className="space-y-4 border-t border-border pt-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-xl font-bold text-foreground">Related Products</h2>
+            <h2 className="text-lg font-bold text-foreground">Related Products</h2>
             <Link
               href={`/products?category=${encodeURIComponent(product.categorySlug)}`}
-              className="inline-flex items-center gap-1 text-sm font-medium text-brand-primary hover:underline"
+              className="inline-flex items-center gap-1 text-xs font-semibold text-[#0E5A36] hover:underline"
             >
               <span>View all {product.categoryName}</span>
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
             </Link>
           </div>
-          <div className="mt-5 grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-4">
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
             {related.map((item) => {
               const firstImg = item.images[0];
               return (
                 <Link
                   key={item.id}
                   href={`/products/${encodeURIComponent(item.slug)}`}
-                  className="group flex flex-col overflow-hidden rounded-[var(--radius-lg)] border border-border bg-surface transition-[border-color,box-shadow] duration-200 hover:border-brand-primary hover:shadow-md"
+                  className="group flex flex-col overflow-hidden rounded-xl border border-border bg-white transition-colors hover:border-[#0E5A36]/50"
                 >
-                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-muted-surface">
+                  <div className="relative aspect-[4/3] w-full overflow-hidden bg-[#F8FAF8]">
                     {firstImg ? (
                       <Image
                         src={firstImg.url}
                         alt={firstImg.alt || item.name}
                         fill
-                        sizes="280px"
-                        className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
+                        unoptimized={/^https?:\/\//i.test(firstImg.url)}
+                        referrerPolicy="no-referrer"
+                        sizes="240px"
+                        className="object-cover transition-transform duration-200 group-hover:scale-105"
                       />
                     ) : (
                       <div className="flex h-full items-center justify-center text-muted-foreground">
-                        <Package className="h-8 w-8" aria-hidden="true" />
+                        <Package className="h-8 w-8 opacity-60" aria-hidden="true" />
                       </div>
                     )}
                   </div>
-                  <div className="p-4">
-                    <h3 className="text-sm font-semibold text-foreground">{item.name}</h3>
-                    <p className="mt-1 line-clamp-1 text-xs text-muted-foreground">
-                      {item.shortDescription}
-                    </p>
-                    <p className="mt-3 inline-flex items-center gap-1 text-xs font-semibold text-brand-primary">
-                      <span>Enquire Now</span>
-                      <ArrowRight
-                        className="h-3.5 w-3.5 transition-transform duration-200 group-hover:translate-x-1"
-                        aria-hidden="true"
-                      />
-                    </p>
+                  <div className="flex flex-1 flex-col justify-between gap-2 p-3">
+                    <h3 className="line-clamp-2 text-xs font-semibold text-foreground">
+                      {item.name}
+                    </h3>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="text-xs font-bold tabular-nums text-foreground">
+                        {item.publicPriceInr ? formatINR(item.publicPriceInr) : "On Quote"}
+                      </span>
+                      <span className="inline-flex h-7 w-7 items-center justify-center rounded-md border border-emerald-200 bg-emerald-50 text-[#0E5A36]">
+                        <ShoppingCart className="h-3.5 w-3.5" aria-hidden="true" />
+                      </span>
+                    </div>
                   </div>
                 </Link>
               );
@@ -533,23 +862,30 @@ export function ProductDetailClient({
         </section>
       )}
 
-      {/* Mobile Sticky Bottom Enquiry Bar */}
-      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-surface/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
+      {/* Mobile Sticky Bottom Bar */}
+      <div className="fixed inset-x-0 bottom-0 z-40 border-t border-border bg-white/95 px-4 py-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] backdrop-blur-md lg:hidden">
         <div className="flex items-center justify-between gap-3">
           <div className="min-w-0">
             <p className="truncate text-xs font-semibold text-foreground">{product.name}</p>
-            <p className="text-[11px] text-muted-foreground">
-              {product.publicPriceInr ? formatINR(product.publicPriceInr) : "Request Quote"}
+            <p className="text-xs font-bold tabular-nums text-[#0E5A36]">
+              {hasOnlinePrice ? formatINR(estimatedSubtotal.toFixed(2)) : "Request Quote"}
             </p>
           </div>
-          <Button size="sm" onClick={() => setEnquiryModalOpen(true)}>
-            Enquire Now
-          </Button>
+          <div className="flex shrink-0 gap-2">
+            {hasOnlinePrice && (
+              <Button size="sm" variant="outline" onClick={handleAddToCart}>
+                {addedToCart ? "Added" : "Add"}
+              </Button>
+            )}
+            <Button size="sm" onClick={handleBuyNow}>
+              {hasOnlinePrice ? "Buy Now" : "Enquire"}
+            </Button>
+          </div>
         </div>
       </div>
 
       {/* Fullscreen Image Lightbox */}
-      {lightboxOpen && activeImage && (
+      {lightboxOpen && activeImage && !activeImageFailed && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/90 p-4"
           role="dialog"
@@ -593,6 +929,8 @@ export function ProductDetailClient({
               src={activeImage.url}
               alt={activeImage.alt || product.name}
               fill
+              unoptimized={/^https?:\/\//i.test(activeImage.url)}
+              referrerPolicy="no-referrer"
               sizes="100vw"
               className="object-contain"
             />
@@ -600,30 +938,30 @@ export function ProductDetailClient({
         </div>
       )}
 
-      {/* Enquiry Modal */}
+      {/* Bulk Quotation Modal */}
       {enquiryModalOpen && (
         <div
           className="fixed inset-0 z-50 flex items-center justify-center overflow-y-auto bg-slate-900/60 p-4"
           role="dialog"
           aria-modal="true"
-          aria-label="Product enquiry form"
+          aria-label="Product bulk quotation form"
         >
-          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-[var(--radius-xl)] bg-surface shadow-xl">
+          <div className="relative max-h-[90vh] w-full max-w-2xl overflow-y-auto rounded-xl bg-surface shadow-xl">
             <button
               type="button"
-              aria-label="Close enquiry modal"
+              aria-label="Close quotation modal"
               onClick={() => setEnquiryModalOpen(false)}
               className="absolute right-4 top-4 z-10 rounded-md p-1.5 text-muted-foreground hover:bg-muted-surface hover:text-foreground"
             >
               <X className="h-5 w-5" aria-hidden="true" />
             </button>
             <EnquiryForm
-              defaultType="product_enquiry"
-              title={`Enquire About ${product.name}`}
-              description="Submit your contact details and quantity requirements to request a formal quotation."
+              defaultType="wholesale_enquiry"
+              title={`Request Bulk Quotation — ${product.name}`}
+              description="Submit your required quantity and delivery location for a formal factory quotation."
               defaultProductSlug={product.slug}
-              defaultEstimatedQuantity={quantity}
-              defaultQuantityUnit={orderUnit}
+              defaultEstimatedQuantity={String(quantity)}
+              defaultQuantityUnit="Pack"
               defaultSubject={enquirySubject}
               showBusinessFields
             />

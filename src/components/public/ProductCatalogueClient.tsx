@@ -423,6 +423,8 @@ export function ProductCatalogueClient({
                             src={firstImg.url}
                             alt={firstImg.alt || item.name}
                             fill
+                            unoptimized={/^https?:\/\//i.test(firstImg.url)}
+                            referrerPolicy="no-referrer"
                             sizes="(max-width: 640px) 100vw, (max-width: 1280px) 50vw, 320px"
                             className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
                           />
@@ -494,6 +496,8 @@ export function ProductCatalogueClient({
                             src={firstImg.url}
                             alt={firstImg.alt || item.name}
                             fill
+                            unoptimized={/^https?:\/\//i.test(firstImg.url)}
+                            referrerPolicy="no-referrer"
                             sizes="180px"
                             className="object-cover transition-transform duration-200 group-hover:scale-[1.04]"
                           />

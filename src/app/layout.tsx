@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { Inter, Manrope } from "next/font/google";
+import { CustomerCartProvider } from "@/components/customer/CustomerCartContext";
 import { APP_IDENTITY, getPublicAppUrl } from "@/config/app";
 import "./globals.css";
 
@@ -34,7 +35,9 @@ export default function RootLayout({ children }: LayoutProps<"/">) {
       data-scroll-behavior="smooth"
       className={`${inter.variable} ${manrope.variable} h-full antialiased`}
     >
-      <body className="min-h-screen flex flex-col bg-background text-foreground">{children}</body>
+      <body className="min-h-screen flex flex-col bg-background text-foreground">
+        <CustomerCartProvider>{children}</CustomerCartProvider>
+      </body>
     </html>
   );
 }
