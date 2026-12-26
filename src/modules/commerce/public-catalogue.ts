@@ -1,5 +1,5 @@
 import "server-only";
-import { and, asc, desc, eq, ilike, ne, or } from "drizzle-orm";
+import { and, asc, count, desc, eq, gte, ilike, lte, ne, or, sql } from "drizzle-orm";
 import { cache } from "react";
 import { getServerEnv } from "@/config/env";
 import { getDb } from "@/server/db/client";
@@ -168,6 +168,177 @@ export async function getPublishedProducts(params?: {
     };
   } catch {
     return { items: [], hasNextPage: false };
+  }
+}
+
+export interface SearchProductsResult {
+  items: PublicProductSummary[];
+  totalCount: number;
+  hasNextPage: boolean;
+  facets: {
+    materials: string[];
+    sizes: string[];
+  };
+}
+
+/**
+ * Multi-word, parameterized server-side product search with real SQL COUNT(*)
+ * and safe public-only columns. Never leaks drafts, costs, or private factory data.
+ */
+export async function searchPublishedProducts(params?: {
+  q?: string;
+  categorySlug?: string;
+  material?: string;
+  size?: string;
+  wholesaleOnly?: boolean;
+  minPrice?: number;
+  maxPrice?: number;
+  sort?: ProductSortOption;
+  page?: number;
+  pageSize?: number;
+}): Promise<SearchProductsResult> {
+  if (!isDatabaseConfigured()) {
+    return { items: [], totalCount: 0, hasNextPage: false, facets: { materials: [], sizes: [] } };
+  }
+
+  const page = Math.max(1, params?.page ?? 1);
+  const pageSize = Math.min(24, Math.max(1, params?.pageSize ?? 12));
+  const offset = (page - 1) * pageSize;
+
+  try {
+    const db = getDb();
+    const conditions = [
+      eq(publicProducts.status, "published"),
+      eq(publicCategories.status, "published"),
+    ];
+
+    if (params?.categorySlug) {
+      conditions.push(eq(publicCategories.slug, params.categorySlug));
+    }
+    if (params?.material) {
+      conditions.push(ilike(publicProducts.materialInfo, `%${params.material}%`));
+    }
+    if (params?.size) {
+      const sizePattern = `%${params.size}%`;
+      const sizeCond = or(
+        ilike(publicProducts.name, sizePattern),
+        ilike(publicProducts.shortDescription, sizePattern),
+        ilike(publicProducts.packagingInfo, sizePattern),
+        sql`${publicProducts.variants}::text ILIKE ${sizePattern}`
+      );
+      if (sizeCond) conditions.push(sizeCond);
+    }
+    if (params?.wholesaleOnly) {
+      const bulkCond = or(
+        sql`NULLIF(TRIM(COALESCE(${publicProducts.packagingInfo}, '')), '') IS NOT NULL`,
+        ilike(publicProducts.shortDescription, "%bulk%"),
+        ilike(publicProducts.shortDescription, "%carton%"),
+        ilike(publicProducts.shortDescription, "%pack%"),
+        ilike(publicProducts.shortDescription, "%wholesale%")
+      );
+      if (bulkCond) conditions.push(bulkCond);
+    }
+    if (typeof params?.minPrice === "number" && Number.isFinite(params.minPrice)) {
+      conditions.push(gte(publicProducts.publicPriceInr, params.minPrice.toFixed(2)));
+    }
+    if (typeof params?.maxPrice === "number" && Number.isFinite(params.maxPrice)) {
+      conditions.push(lte(publicProducts.publicPriceInr, params.maxPrice.toFixed(2)));
+    }
+
+    const rawQuery = (params?.q ?? "").trim();
+    if (rawQuery.length > 0) {
+      const tokens = rawQuery
+        .split(/\s+/)
+        .map((t) => t.trim())
+        .filter((t) => t.length > 0)
+        .slice(0, 6);
+
+      for (const token of tokens) {
+        const pattern = `%${token}%`;
+        const tokenCond = or(
+          ilike(publicProducts.name, pattern),
+          ilike(publicProducts.shortDescription, pattern),
+          ilike(publicProducts.description, pattern),
+          ilike(publicProducts.materialInfo, pattern),
+          ilike(publicProducts.packagingInfo, pattern),
+          ilike(publicCategories.name, pattern),
+          sql`${publicProducts.variants}::text ILIKE ${pattern}`,
+          sql`${publicProducts.specifications}::text ILIKE ${pattern}`
+        );
+        if (tokenCond) conditions.push(tokenCond);
+      }
+    }
+
+    const orderClauses = (() => {
+      switch (params?.sort) {
+        case "newest":
+          return [desc(publicProducts.createdAt), asc(publicProducts.name)];
+        case "name_asc":
+          return [asc(publicProducts.name)];
+        case "name_desc":
+          return [desc(publicProducts.name)];
+        case "price_asc":
+          return [asc(publicProducts.publicPriceInr), asc(publicProducts.displayOrder)];
+        case "price_desc":
+          return [desc(publicProducts.publicPriceInr), asc(publicProducts.displayOrder)];
+        case "recommended":
+        default:
+          return [asc(publicProducts.displayOrder), asc(publicProducts.name)];
+      }
+    })();
+
+    const whereClause = and(...conditions);
+
+    const [rows, countRows] = await Promise.all([
+      db
+        .select({
+          id: publicProducts.id,
+          slug: publicProducts.slug,
+          name: publicProducts.name,
+          shortDescription: publicProducts.shortDescription,
+          categorySlug: publicCategories.slug,
+          categoryName: publicCategories.name,
+          images: publicProducts.images,
+          variants: publicProducts.variants,
+          materialInfo: publicProducts.materialInfo,
+          packagingInfo: publicProducts.packagingInfo,
+          publicPriceInr: publicProducts.publicPriceInr,
+        })
+        .from(publicProducts)
+        .innerJoin(publicCategories, eq(publicProducts.categoryId, publicCategories.id))
+        .where(whereClause)
+        .orderBy(...orderClauses)
+        .limit(pageSize + 1)
+        .offset(offset),
+      db
+        .select({ total: count() })
+        .from(publicProducts)
+        .innerJoin(publicCategories, eq(publicProducts.categoryId, publicCategories.id))
+        .where(whereClause),
+    ]);
+
+    const items = rows.slice(0, pageSize);
+    const totalCount = Number(countRows[0]?.total ?? 0);
+    const materials = Array.from(
+      new Set(items.map((i) => i.materialInfo?.trim()).filter((m): m is string => Boolean(m)))
+    );
+    const sizes = Array.from(
+      new Set(
+        items
+          .flatMap((i) => i.variants)
+          .map((v) => v.trim())
+          .filter((v) => Boolean(v) && v.toLowerCase() !== "default")
+      )
+    );
+
+    return {
+      items,
+      totalCount,
+      hasNextPage: rows.length > pageSize,
+      facets: { materials, sizes },
+    };
+  } catch {
+    return { items: [], totalCount: 0, hasNextPage: false, facets: { materials: [], sizes: [] } };
   }
 }
 

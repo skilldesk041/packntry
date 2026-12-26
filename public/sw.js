@@ -1,4 +1,4 @@
-const CACHE_NAME = "packntry-shell-v1";
+const CACHE_NAME = "packntry-shell-v2";
 const OFFLINE_URL = "/offline";
 const STATIC_ASSETS = [OFFLINE_URL, "/icons/icon-192.png", "/icons/icon-512.png"];
 

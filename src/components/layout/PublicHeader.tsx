@@ -223,7 +223,6 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
   const [customerUser, setCustomerUser] = useState<HeaderUser | null>(null);
 
   const headerRef = useRef<HTMLElement>(null);
-  const mobileCatsRef = useRef<HTMLDivElement>(null);
   const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch authenticated customer profile once (non-blocking, gracefully stays guest on 401)
@@ -275,12 +274,7 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
       }
     };
     const onClickOutside = (e: MouseEvent) => {
-      const target = e.target as Node;
-      if (
-        headerRef.current &&
-        !headerRef.current.contains(target) &&
-        !(mobileCatsRef.current && mobileCatsRef.current.contains(target))
-      ) {
+      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
         setBusinessOpen(false);
         setAccountOpen(false);
         setAllCatsOpen(false);
@@ -336,7 +330,7 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
     setSuggestionsOpen(false);
     setMobileSearchOpen(false);
     setMobileOpen(false);
-    router.push(trimmed ? `/products?search=${encodeURIComponent(trimmed)}` : "/products");
+    router.push(trimmed ? `/search?q=${encodeURIComponent(trimmed)}` : "/search");
   }
 
   function handleSearchSubmit(e: React.FormEvent) {
@@ -985,12 +979,12 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
           </a>
         </div>
 
-        {/* Desktop All Categories dropdown (positioned outside overflow-x-auto so it never clips) */}
+        {/* All Categories dropdown (positioned outside overflow-x-auto so it never clips on PC or mobile) */}
         {allCatsOpen && (
-          <div className="pointer-events-none absolute inset-x-0 top-full z-50 mx-auto hidden max-w-[1440px] px-3 sm:px-6 md:block">
+          <div className="pointer-events-none absolute inset-x-0 top-full z-50 mx-auto max-w-[1440px] px-3 sm:px-6">
             <div
               role="menu"
-              className="pointer-events-auto mt-1.5 w-72 rounded-xl border border-[#E2E8E5] bg-white p-2 text-[#101828] shadow-xl"
+              className="pointer-events-auto mt-1.5 w-[min(calc(100%-0rem),320px)] rounded-xl border border-[#E2E8E5] bg-white p-2 text-[#101828] shadow-xl sm:w-72"
             >
               <Link
                 href="/products"
@@ -1019,90 +1013,26 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
                   Categories will appear here as they are published.
                 </p>
               )}
-            </div>
-          </div>
-        )}
-      </nav>
-
-      {/* Mobile All Categories Bottom Sheet (Portal to body so it stays above sticky bar) */}
-      {allCatsOpen &&
-        typeof document !== "undefined" &&
-        createPortal(
-          <div
-            className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/40 p-3 pb-5 backdrop-blur-[3px] md:hidden"
-            onClick={() => setAllCatsOpen(false)}
-          >
-            <div
-              ref={mobileCatsRef}
-              role="dialog"
-              aria-modal="true"
-              aria-label="All product categories"
-              onClick={(e) => e.stopPropagation()}
-              className="w-full max-w-md rounded-2xl border border-[#E2E8E5] bg-white p-4 text-[#101828] shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
-            >
-              <div className="mb-3 flex items-center justify-between">
-                <div className="flex items-center gap-2">
-                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#E8F5EC] text-[#075532]">
-                    <LayoutGrid className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <h2 className="text-sm font-bold text-[#101828]">All Categories</h2>
-                </div>
-                <button
-                  type="button"
-                  aria-label="Close categories popup"
-                  onClick={() => setAllCatsOpen(false)}
-                  className="rounded-full p-1 text-[#667085] hover:bg-[#F6F8F7] hover:text-[#101828]"
-                >
-                  <X className="h-4 w-4" aria-hidden="true" />
-                </button>
-              </div>
-              <Link
-                href="/products"
-                onClick={() => setAllCatsOpen(false)}
-                className="flex items-center justify-between rounded-xl bg-[#E8F5EC] px-4 py-2.5 text-sm font-semibold text-[#075532]"
-              >
-                <span>View All Products</span>
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              {categories.length > 0 ? (
-                <div className="mt-3 max-h-64 space-y-1.5 overflow-y-auto">
-                  {categories.map((cat) => (
-                    <Link
-                      key={cat.id}
-                      href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                      onClick={() => setAllCatsOpen(false)}
-                      className="flex items-center gap-2.5 rounded-xl border border-[#E2E8E5] px-3 py-2.5 text-xs font-semibold text-[#344054]"
-                    >
-                      <Package className="h-4 w-4 shrink-0 text-[#075532]" />
-                      <span className="truncate">{cat.name}</span>
-                    </Link>
-                  ))}
-                </div>
-              ) : (
-                <p className="mt-3 px-1 py-2 text-xs text-[#667085]">
-                  Categories will appear here as they are published.
-                </p>
-              )}
-              <div className="mt-3 flex flex-wrap gap-2 border-t border-[#F2F4F7] pt-3">
+              <div className="mt-1.5 flex gap-2 border-t border-[#F2F4F7] pt-1.5 md:hidden">
                 <Link
                   href="/business"
                   onClick={() => setAllCatsOpen(false)}
-                  className="rounded-lg border border-[#E2E8E5] px-3 py-1.5 text-xs font-semibold text-[#344054]"
+                  className="flex-1 rounded-lg border border-[#E2E8E5] px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#344054]"
                 >
                   Bulk Order
                 </Link>
                 <Link
                   href="/track"
                   onClick={() => setAllCatsOpen(false)}
-                  className="rounded-lg border border-[#E2E8E5] px-3 py-1.5 text-xs font-semibold text-[#344054]"
+                  className="flex-1 rounded-lg border border-[#E2E8E5] px-2.5 py-1.5 text-center text-[11px] font-semibold text-[#344054]"
                 >
                   Track Order
                 </Link>
               </div>
             </div>
-          </div>,
-          document.body
+          </div>
         )}
+      </nav>
 
       {/* Mobile Animated Expanding Search Overlay */}
       <div
@@ -1177,108 +1107,160 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
         />
       ) : null}
 
-      {/* Mobile Drawer */}
-      {mobileOpen && (
-        <div className="border-t border-[#E2E8E5] bg-white px-4 py-4 shadow-lg lg:hidden">
-          <nav aria-label="Mobile navigation" className="flex flex-col gap-1">
-            <Link
-              href="/"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
+      {/* Mobile Floating Centered Menu Modal */}
+      {mobileOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[80] flex items-center justify-center bg-slate-900/45 p-4 backdrop-blur-[2px] lg:hidden"
+            onClick={() => setMobileOpen(false)}
+          >
+            <div
+              role="dialog"
+              aria-modal="true"
+              aria-label="Mobile menu"
+              onClick={(e) => e.stopPropagation()}
+              className="flex max-h-[85vh] w-full max-w-sm flex-col overflow-hidden rounded-2xl border border-[#E2E8E5] bg-white shadow-2xl animate-in fade-in zoom-in-95 duration-200"
             >
-              Home
-            </Link>
-            <Link
-              href="/products"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
-            >
-              Browse Products
-            </Link>
-            <Link
-              href="/customer/wishlist"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
-            >
-              Wishlist
-            </Link>
-            <Link
-              href="/cart"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
-            >
-              Shopping Cart ({itemCount})
-            </Link>
-            <Link
-              href="/business"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
-            >
-              Wholesale &amp; Bulk Orders
-            </Link>
-            <Link
-              href="/manufacturing"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
-            >
-              Manufacturing
-            </Link>
-            <Link
-              href="/track"
-              onClick={() => setMobileOpen(false)}
-              className="rounded-md px-3 py-2 text-sm font-medium text-[#101828] hover:bg-[#F6F8F7]"
-            >
-              Track Order
-            </Link>
-            <a
-              href={MERA_VYAPAR_URL}
-              target="_blank"
-              rel="noopener noreferrer"
-              onClick={() => setMobileOpen(false)}
-              className="inline-flex items-center justify-between rounded-md px-3 py-2 text-sm font-semibold text-[#075532] hover:bg-[#E8F5EC]"
-            >
-              <span>Mera Vyapar</span>
-              <ExternalLink className="h-4 w-4" aria-hidden="true" />
-            </a>
-
-            <div className="mt-3 flex flex-col gap-2 border-t border-[#E2E8E5] pt-3">
-              {customerUser ? (
-                <Link
-                  href="/customer"
+              <div className="flex items-center justify-between border-b border-[#E2E8E5] px-4 py-3">
+                <span className="inline-flex items-center gap-2 font-heading text-base font-bold text-[#075532]">
+                  <span className="inline-flex h-7 w-7 items-center justify-center rounded-md bg-[#075532] text-xs font-extrabold text-white">
+                    P
+                  </span>
+                  <span>{APP_IDENTITY.name} Menu</span>
+                </span>
+                <button
+                  type="button"
                   onClick={() => setMobileOpen(false)}
-                  className="inline-flex h-10 items-center justify-center rounded-md bg-[#075532] px-4 text-sm font-semibold text-white"
+                  aria-label="Close menu"
+                  className="inline-flex h-8 w-8 items-center justify-center rounded-full text-[#667085] hover:bg-[#F6F8F7] hover:text-[#101828]"
                 >
-                  My Account ({firstName})
-                </Link>
-              ) : (
-                <>
-                  <Link
-                    href="/customer/login"
-                    onClick={() => setMobileOpen(false)}
-                    className="inline-flex h-10 items-center justify-center rounded-md bg-[#075532] px-4 text-sm font-semibold text-white"
-                  >
-                    Customer Login
-                  </Link>
-                  <Link
-                    href="/customer/register"
-                    onClick={() => setMobileOpen(false)}
-                    className="inline-flex h-10 items-center justify-center rounded-md border border-[#E2E8E5] px-4 text-sm font-semibold text-[#101828]"
-                  >
-                    Create Account
-                  </Link>
-                </>
-              )}
-              <Link
-                href="/factory/login"
-                onClick={() => setMobileOpen(false)}
-                className="inline-flex h-9 items-center justify-center rounded-md text-xs font-medium text-[#475467] hover:bg-[#F6F8F7]"
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+
+              <nav
+                aria-label="Mobile navigation"
+                className="flex flex-1 flex-col gap-1 overflow-y-auto p-3"
               >
-                Factory Portal Login
-              </Link>
+                <Link
+                  href="/"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#101828] hover:bg-[#E8F5EC]/60"
+                >
+                  <LayoutGrid className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  <span>Home</span>
+                </Link>
+                <Link
+                  href="/products"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#101828] hover:bg-[#E8F5EC]/60"
+                >
+                  <Package className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  <span>Browse Products</span>
+                </Link>
+                <Link
+                  href="/customer/wishlist"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#101828] hover:bg-[#E8F5EC]/60"
+                >
+                  <Heart className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  <span>Wishlist</span>
+                </Link>
+                <Link
+                  href="/cart"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-medium text-[#101828] hover:bg-[#E8F5EC]/60"
+                >
+                  <span className="flex items-center gap-3">
+                    <ShoppingCart className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                    <span>Shopping Cart</span>
+                  </span>
+                  {itemCount > 0 ? (
+                    <span className="inline-flex h-5 min-w-[20px] items-center justify-center rounded-full bg-[#075532] px-1.5 text-[11px] font-bold text-white">
+                      {itemCount > 99 ? "99+" : itemCount}
+                    </span>
+                  ) : null}
+                </Link>
+                <Link
+                  href="/business"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#101828] hover:bg-[#E8F5EC]/60"
+                >
+                  <Building2 className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  <span>Wholesale &amp; Bulk Orders</span>
+                </Link>
+                <Link
+                  href="/manufacturing"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#101828] hover:bg-[#E8F5EC]/60"
+                >
+                  <Factory className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  <span>Manufacturing</span>
+                </Link>
+                <Link
+                  href="/track"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-[#101828] hover:bg-[#E8F5EC]/60"
+                >
+                  <Truck className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                  <span>Track Order</span>
+                </Link>
+                <a
+                  href={MERA_VYAPAR_URL}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  onClick={() => setMobileOpen(false)}
+                  className="flex items-center justify-between rounded-lg px-3 py-2.5 text-sm font-semibold text-[#075532] hover:bg-[#E8F5EC]"
+                >
+                  <span className="flex items-center gap-3">
+                    <Laptop className="h-4 w-4 text-[#075532]" aria-hidden="true" />
+                    <span>Mera Vyapar</span>
+                  </span>
+                  <ExternalLink className="h-4 w-4" aria-hidden="true" />
+                </a>
+
+                <div className="mt-2 flex flex-col gap-2 border-t border-[#E2E8E5] pt-3">
+                  {customerUser ? (
+                    <Link
+                      href="/customer"
+                      onClick={() => setMobileOpen(false)}
+                      className="inline-flex h-10 items-center justify-center gap-2 rounded-lg bg-[#075532] px-4 text-sm font-semibold text-white hover:bg-[#086B3E]"
+                    >
+                      <User className="h-4 w-4" aria-hidden="true" />
+                      <span>My Account ({firstName})</span>
+                    </Link>
+                  ) : (
+                    <>
+                      <Link
+                        href="/customer/login"
+                        onClick={() => setMobileOpen(false)}
+                        className="inline-flex h-10 items-center justify-center rounded-lg bg-[#075532] px-4 text-sm font-semibold text-white hover:bg-[#086B3E]"
+                      >
+                        Customer Login
+                      </Link>
+                      <Link
+                        href="/customer/register"
+                        onClick={() => setMobileOpen(false)}
+                        className="inline-flex h-10 items-center justify-center rounded-lg border border-[#E2E8E5] px-4 text-sm font-semibold text-[#101828] hover:bg-[#F6F8F7]"
+                      >
+                        Create Account
+                      </Link>
+                    </>
+                  )}
+                  <Link
+                    href="/factory/login"
+                    onClick={() => setMobileOpen(false)}
+                    className="inline-flex h-9 items-center justify-center rounded-lg text-xs font-medium text-[#475467] hover:bg-[#F6F8F7]"
+                  >
+                    Factory Portal Login
+                  </Link>
+                </div>
+              </nav>
             </div>
-          </nav>
-        </div>
-      )}
+          </div>,
+          document.body
+        )}
     </header>
   );
 }
