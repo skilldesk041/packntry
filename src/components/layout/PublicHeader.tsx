@@ -1,9 +1,11 @@
 "use client";
 
 import {
+  ArrowLeft,
   ArrowRight,
   Building2,
   ChevronDown,
+  Clock,
   ExternalLink,
   Factory,
   Heart,
@@ -22,6 +24,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { createPortal } from "react-dom";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { ProductImage } from "@/components/shared/ProductImage";
 import { APP_IDENTITY } from "@/config/app";
@@ -32,8 +35,89 @@ import type {
 } from "@/modules/commerce/public-catalogue";
 
 const LOCATION_STORAGE_KEY = "packntry_delivery_pincode_v1";
+const SEARCH_HISTORY_STORAGE_KEY = "packntry_search_history_v1";
+const MAX_SEARCH_HISTORY = 8;
+const EMPTY_HISTORY: string[] = [];
 const MERA_VYAPAR_URL = "https://vyapar.sbci.online/";
 const pinListeners = new Set<() => void>();
+const historyListeners = new Set<() => void>();
+let cachedHistoryRaw: string | null = null;
+let cachedHistoryItems: string[] = EMPTY_HISTORY;
+
+function readSearchHistory(): string[] {
+  if (typeof window === "undefined") return EMPTY_HISTORY;
+  try {
+    const raw = window.localStorage.getItem(SEARCH_HISTORY_STORAGE_KEY);
+    if (raw === cachedHistoryRaw) return cachedHistoryItems;
+    cachedHistoryRaw = raw;
+    if (!raw) {
+      cachedHistoryItems = EMPTY_HISTORY;
+      return EMPTY_HISTORY;
+    }
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) {
+      cachedHistoryItems = EMPTY_HISTORY;
+      return EMPTY_HISTORY;
+    }
+    cachedHistoryItems = parsed
+      .filter((item): item is string => typeof item === "string" && item.trim().length > 0)
+      .slice(0, MAX_SEARCH_HISTORY);
+    return cachedHistoryItems;
+  } catch {
+    cachedHistoryItems = EMPTY_HISTORY;
+    return EMPTY_HISTORY;
+  }
+}
+
+function writeSearchHistory(items: string[]) {
+  if (typeof window === "undefined") return;
+  const normalized = items.slice(0, MAX_SEARCH_HISTORY);
+  try {
+    const serialized = JSON.stringify(normalized);
+    cachedHistoryRaw = serialized;
+    cachedHistoryItems = normalized;
+    if (normalized.length > 0) {
+      window.localStorage.setItem(SEARCH_HISTORY_STORAGE_KEY, serialized);
+    } else {
+      window.localStorage.removeItem(SEARCH_HISTORY_STORAGE_KEY);
+    }
+  } catch {
+    // ignore storage errors
+  }
+  for (const cb of historyListeners) cb();
+}
+
+function addSearchHistory(query: string) {
+  const clean = query.trim();
+  if (clean.length < 2) return;
+  const prev = readSearchHistory();
+  const next = [clean, ...prev.filter((item) => item.toLowerCase() !== clean.toLowerCase())];
+  writeSearchHistory(next);
+}
+
+function removeSearchHistoryItem(query: string) {
+  const prev = readSearchHistory();
+  writeSearchHistory(prev.filter((item) => item !== query));
+}
+
+function clearSearchHistory() {
+  writeSearchHistory([]);
+}
+
+function subscribeSearchHistory(cb: () => void): () => void {
+  historyListeners.add(cb);
+  const onStorage = (e: StorageEvent) => {
+    if (e.key === SEARCH_HISTORY_STORAGE_KEY) {
+      cachedHistoryRaw = null;
+      cb();
+    }
+  };
+  window.addEventListener("storage", onStorage);
+  return () => {
+    historyListeners.delete(cb);
+    window.removeEventListener("storage", onStorage);
+  };
+}
 
 function readSavedPin(): string {
   if (typeof window === "undefined") return "";
@@ -122,17 +206,25 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
   const [locationOpen, setLocationOpen] = useState(false);
 
   const savedPin = useSyncExternalStore(subscribeSavedPin, readSavedPin, () => "");
+  const searchHistory = useSyncExternalStore(
+    subscribeSearchHistory,
+    readSearchHistory,
+    () => EMPTY_HISTORY
+  );
   const [pinDraft, setPinDraft] = useState("");
   const [pinError, setPinError] = useState("");
 
   const [searchQuery, setSearchQuery] = useState("");
   const [suggestionsOpen, setSuggestionsOpen] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   const [suggestions, setSuggestions] = useState<PublicProductSummary[]>([]);
   const [searching, setSearching] = useState(false);
 
   const [customerUser, setCustomerUser] = useState<HeaderUser | null>(null);
 
   const headerRef = useRef<HTMLElement>(null);
+  const mobileCatsRef = useRef<HTMLDivElement>(null);
+  const mobileSearchInputRef = useRef<HTMLInputElement>(null);
 
   // Fetch authenticated customer profile once (non-blocking, gracefully stays guest on 401)
   useEffect(() => {
@@ -178,16 +270,23 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
         setAllCatsOpen(false);
         setLocationOpen(false);
         setSuggestionsOpen(false);
+        setMobileSearchOpen(false);
         setMobileOpen(false);
       }
     };
     const onClickOutside = (e: MouseEvent) => {
-      if (headerRef.current && !headerRef.current.contains(e.target as Node)) {
+      const target = e.target as Node;
+      if (
+        headerRef.current &&
+        !headerRef.current.contains(target) &&
+        !(mobileCatsRef.current && mobileCatsRef.current.contains(target))
+      ) {
         setBusinessOpen(false);
         setAccountOpen(false);
         setAllCatsOpen(false);
         setLocationOpen(false);
         setSuggestionsOpen(false);
+        setMobileSearchOpen(false);
       }
     };
     document.addEventListener("keydown", onKeyDown);
@@ -228,12 +327,209 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
     };
   }, [searchQuery]);
 
-  function handleSearchSubmit(e: React.FormEvent) {
-    e.preventDefault();
-    const trimmed = searchQuery.trim();
+  function runSearch(term: string) {
+    const trimmed = term.trim();
+    if (trimmed.length >= 2) {
+      addSearchHistory(trimmed);
+    }
+    setSearchQuery(trimmed);
     setSuggestionsOpen(false);
+    setMobileSearchOpen(false);
     setMobileOpen(false);
     router.push(trimmed ? `/products?search=${encodeURIComponent(trimmed)}` : "/products");
+  }
+
+  function handleSearchSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    runSearch(searchQuery);
+  }
+
+  function openMobileSearch() {
+    setMobileOpen(false);
+    setAllCatsOpen(false);
+    setLocationOpen(false);
+    setBusinessOpen(false);
+    setAccountOpen(false);
+    setMobileSearchOpen(true);
+    window.setTimeout(() => {
+      mobileSearchInputRef.current?.focus();
+    }, 60);
+  }
+
+  function handleSearchInputChange(val: string) {
+    setSearchQuery(val);
+    if (val.trim().length < 2) {
+      setSuggestions([]);
+      setSearching(false);
+    }
+  }
+
+  function renderSearchPanelContent({ isMobile = false }: { isMobile?: boolean }) {
+    const trimmed = searchQuery.trim();
+    if (trimmed.length < 2) {
+      return (
+        <div className="divide-y divide-[#F2F4F7]">
+          {searchHistory.length > 0 ? (
+            <div className="p-3">
+              <div className="mb-2 flex items-center justify-between px-1">
+                <p className="text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+                  Recent Searches
+                </p>
+                <button
+                  type="button"
+                  onClick={clearSearchHistory}
+                  className="text-[11px] font-semibold text-[#075532] hover:underline"
+                >
+                  Clear all
+                </button>
+              </div>
+              <ul className="space-y-0.5">
+                {searchHistory.map((term) => (
+                  <li
+                    key={term}
+                    className="flex items-center justify-between gap-2 rounded-md px-1 hover:bg-[#F6F8F7]"
+                  >
+                    <button
+                      type="button"
+                      onClick={() => runSearch(term)}
+                      className="flex min-w-0 flex-1 items-center gap-2.5 py-2 text-left text-xs font-medium text-[#101828]"
+                    >
+                      <Clock className="h-3.5 w-3.5 shrink-0 text-[#98A2B3]" aria-hidden="true" />
+                      <span className="truncate">{term}</span>
+                    </button>
+                    <button
+                      type="button"
+                      aria-label={`Remove ${term} from search history`}
+                      onClick={() => removeSearchHistoryItem(term)}
+                      className="rounded p-1.5 text-[#98A2B3] hover:bg-white hover:text-[#101828]"
+                    >
+                      <X className="h-3.5 w-3.5" aria-hidden="true" />
+                    </button>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : null}
+
+          {categories.length > 0 ? (
+            <div className="p-3">
+              <p className="mb-2 px-1 text-[11px] font-bold uppercase tracking-wider text-[#667085]">
+                Browse Categories
+              </p>
+              <div className="flex flex-wrap gap-1.5 px-1">
+                {categories.slice(0, 8).map((cat) => (
+                  <Link
+                    key={cat.id}
+                    href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                    onClick={() => {
+                      setSuggestionsOpen(false);
+                      setMobileSearchOpen(false);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-full border border-[#E2E8E5] bg-[#F6F8F7] px-3 py-1.5 text-xs font-medium text-[#344054] transition-colors hover:border-[#075532] hover:bg-[#E8F5EC] hover:text-[#075532]"
+                  >
+                    <Package className="h-3 w-3 text-[#075532]" aria-hidden="true" />
+                    <span>{cat.name}</span>
+                  </Link>
+                ))}
+              </div>
+            </div>
+          ) : null}
+
+          {searchHistory.length === 0 && categories.length === 0 ? (
+            <div className="px-4 py-5 text-center text-xs text-[#667085]">
+              Type at least 2 characters to search products.
+            </div>
+          ) : null}
+        </div>
+      );
+    }
+
+    if (searching) {
+      return (
+        <div className="space-y-2 p-3">
+          {[1, 2, 3].map((row) => (
+            <div key={row} className="flex animate-pulse items-center gap-3 rounded-md p-1.5">
+              <div className="h-11 w-11 shrink-0 rounded-md bg-[#F2F4F7]" />
+              <div className="flex-1 space-y-1.5">
+                <div className="h-3 w-3/4 rounded bg-[#F2F4F7]" />
+                <div className="h-2.5 w-1/3 rounded bg-[#F2F4F7]" />
+              </div>
+            </div>
+          ))}
+        </div>
+      );
+    }
+
+    if (suggestions.length === 0) {
+      return (
+        <div className="px-4 py-6 text-center text-xs text-[#667085]">
+          <p>No products found for &ldquo;{trimmed}&rdquo;.</p>
+          <button
+            type="button"
+            onClick={() => runSearch(trimmed)}
+            className="mt-2 font-semibold text-[#075532] hover:underline"
+          >
+            Browse full catalogue
+          </button>
+        </div>
+      );
+    }
+
+    return (
+      <ul className="divide-y divide-[#F2F4F7]">
+        {suggestions.map((item) => {
+          const price = Number(item.publicPriceInr ?? 0);
+          return (
+            <li key={item.id}>
+              <Link
+                href={`/products/${encodeURIComponent(item.slug)}`}
+                onClick={() => {
+                  addSearchHistory(trimmed);
+                  setSuggestionsOpen(false);
+                  setMobileSearchOpen(false);
+                }}
+                className={cn(
+                  "flex items-center gap-3 transition-colors hover:bg-[#F6F8F7]",
+                  isMobile ? "px-4 py-2.5" : "px-3.5 py-2"
+                )}
+              >
+                <div
+                  className={cn(
+                    "relative shrink-0 overflow-hidden rounded-md border border-[#E2E8E5] bg-white",
+                    isMobile ? "h-12 w-12" : "h-10 w-10"
+                  )}
+                >
+                  <ProductImage
+                    src={item.images[0]?.url}
+                    alt={item.name}
+                    sizes={isMobile ? "48px" : "40px"}
+                  />
+                </div>
+                <div className="min-w-0 flex-1">
+                  <p className="truncate text-xs font-semibold text-[#101828]">{item.name}</p>
+                  <p className="truncate text-[11px] text-[#667085]">{item.categoryName}</p>
+                </div>
+                {Number.isFinite(price) && price > 0 ? (
+                  <span className="shrink-0 tabular-nums text-xs font-bold text-[#075532]">
+                    {formatINR(price.toFixed(2))}
+                  </span>
+                ) : null}
+              </Link>
+            </li>
+          );
+        })}
+        <li>
+          <button
+            type="button"
+            onClick={() => runSearch(trimmed)}
+            className="flex w-full items-center justify-center gap-1.5 bg-[#F6F8F7] px-3 py-2.5 text-xs font-semibold text-[#075532] hover:bg-[#E8F5EC]"
+          >
+            <span>View all results for &ldquo;{trimmed}&rdquo;</span>
+            <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+          </button>
+        </li>
+      </ul>
+    );
   }
 
   function handleSavePin(e: React.FormEvent) {
@@ -310,8 +606,8 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
             </button>
 
             {locationOpen && (
-              <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-lg border border-[#E2E8E5] bg-white p-4 shadow-lg">
-                <p className="text-xs font-semibold text-[#101828]">Delivery PIN Code</p>
+              <div className="absolute left-0 top-full z-50 mt-2 w-72 rounded-xl border border-[#E2E8E5] bg-white p-4 shadow-xl">
+                <p className="text-xs font-bold text-[#101828]">Delivery PIN Code</p>
                 <p className="mt-0.5 text-[11px] text-[#667085]">
                   Save your PIN code for faster checkout. Serviceability is confirmed at checkout.
                 </p>
@@ -324,6 +620,7 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
                     onChange={(e) => setPinDraft(e.target.value.replace(/\D/g, "").slice(0, 6))}
                     placeholder="e.g. 224234"
                     aria-label="6-digit Indian PIN code"
+                    autoFocus
                     className="h-9 flex-1 rounded-md border border-[#E2E8E5] px-2.5 text-sm text-[#101828] focus:border-[#075532] focus:outline-none"
                   />
                   <button
@@ -350,7 +647,10 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
 
         {/* Center: Search Bar */}
         <div className="relative hidden flex-1 md:block md:max-w-xl lg:max-w-2xl">
-          <form onSubmit={handleSearchSubmit} className="flex w-full items-center">
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex w-full items-center overflow-hidden rounded-md border border-[#D0D5DD] bg-[#F6F8F7] transition-colors focus-within:border-[#075532] focus-within:bg-white focus-within:ring-1 focus-within:ring-[#075532]/20"
+          >
             <div className="relative flex flex-1 items-center">
               <Search
                 className="pointer-events-none absolute left-3 h-4 w-4 text-[#667085]"
@@ -359,92 +659,28 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
               <input
                 type="search"
                 value={searchQuery}
-                onFocus={() => {
-                  if (searchQuery.trim().length >= 2) setSuggestionsOpen(true);
-                }}
+                onFocus={() => setSuggestionsOpen(true)}
                 onChange={(e) => {
-                  const val = e.target.value;
-                  setSearchQuery(val);
-                  if (val.trim().length < 2) {
-                    setSuggestions([]);
-                    setSearching(false);
-                    setSuggestionsOpen(false);
-                  } else {
-                    setSuggestionsOpen(true);
-                  }
+                  handleSearchInputChange(e.target.value);
+                  setSuggestionsOpen(true);
                 }}
                 placeholder="Search for paper plates, cups, bowls, containers..."
                 aria-label="Search packaging products"
-                className="h-10 w-full rounded-l-md border border-r-0 border-[#D0D5DD] bg-[#F6F8F7] pl-9 pr-3 text-sm text-[#101828] placeholder:text-[#667085] focus:border-[#075532] focus:bg-white focus:outline-none"
+                className="h-10 w-full border-0 bg-transparent pl-9 pr-3 text-sm text-[#101828] placeholder:text-[#667085] outline-none focus:outline-none focus-visible:outline-none focus:ring-0"
               />
             </div>
             <button
               type="submit"
               aria-label="Search"
-              className="inline-flex h-10 w-11 shrink-0 items-center justify-center rounded-r-md bg-[#075532] text-white transition-colors hover:bg-[#086B3E]"
+              className="inline-flex h-10 w-11 shrink-0 items-center justify-center bg-[#075532] text-white transition-colors hover:bg-[#086B3E]"
             >
               <Search className="h-4 w-4" aria-hidden="true" />
             </button>
           </form>
 
-          {suggestionsOpen && searchQuery.trim().length >= 2 && (
-            <div className="absolute left-0 right-0 top-full z-50 mt-1.5 overflow-hidden rounded-lg border border-[#E2E8E5] bg-white shadow-lg">
-              {searching ? (
-                <div className="px-4 py-3 text-xs text-[#667085]">Searching products...</div>
-              ) : suggestions.length === 0 ? (
-                <div className="px-4 py-3 text-xs text-[#667085]">
-                  No products found for &ldquo;{searchQuery.trim()}&rdquo;.{" "}
-                  <Link
-                    href={`/products?search=${encodeURIComponent(searchQuery.trim())}`}
-                    onClick={() => setSuggestionsOpen(false)}
-                    className="font-semibold text-[#075532] hover:underline"
-                  >
-                    Browse catalogue
-                  </Link>
-                </div>
-              ) : (
-                <ul className="divide-y divide-[#F2F4F7]">
-                  {suggestions.map((item) => {
-                    const price = Number(item.publicPriceInr ?? 0);
-                    return (
-                      <li key={item.id}>
-                        <Link
-                          href={`/products/${encodeURIComponent(item.slug)}`}
-                          onClick={() => setSuggestionsOpen(false)}
-                          className="flex items-center gap-3 px-3.5 py-2 transition-colors hover:bg-[#F6F8F7]"
-                        >
-                          <div className="relative h-9 w-9 shrink-0 overflow-hidden rounded border border-[#E2E8E5] bg-white">
-                            <ProductImage src={item.images[0]?.url} alt={item.name} sizes="36px" />
-                          </div>
-                          <div className="min-w-0 flex-1">
-                            <p className="truncate text-xs font-semibold text-[#101828]">
-                              {item.name}
-                            </p>
-                            <p className="truncate text-[11px] text-[#667085]">
-                              {item.categoryName}
-                            </p>
-                          </div>
-                          {Number.isFinite(price) && price > 0 ? (
-                            <span className="shrink-0 tabular-nums text-xs font-bold text-[#075532]">
-                              {formatINR(price.toFixed(2))}
-                            </span>
-                          ) : null}
-                        </Link>
-                      </li>
-                    );
-                  })}
-                  <li>
-                    <Link
-                      href={`/products?search=${encodeURIComponent(searchQuery.trim())}`}
-                      onClick={() => setSuggestionsOpen(false)}
-                      className="flex items-center justify-center gap-1 bg-[#F6F8F7] px-3 py-2 text-xs font-semibold text-[#075532] hover:bg-[#E8F5EC]"
-                    >
-                      <span>View all results for &ldquo;{searchQuery.trim()}&rdquo;</span>
-                      <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                    </Link>
-                  </li>
-                </ul>
-              )}
+          {suggestionsOpen && (
+            <div className="absolute left-0 right-0 top-full z-50 mt-1.5 max-h-[70vh] overflow-y-auto rounded-lg border border-[#E2E8E5] bg-white shadow-lg">
+              {renderSearchPanelContent({ isMobile: false })}
             </div>
           )}
         </div>
@@ -475,7 +711,7 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
             {businessOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-full z-50 mt-2 w-72 rounded-lg border border-[#E2E8E5] bg-white p-1.5 shadow-lg"
+                className="absolute right-0 top-full z-50 mt-2 w-72 rounded-xl border border-[#E2E8E5] bg-white p-1.5 shadow-xl"
               >
                 {BUSINESS_MENU_ITEMS.map((item) => {
                   const Icon = item.icon;
@@ -484,7 +720,7 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
                       key={item.href}
                       href={item.href}
                       onClick={() => setBusinessOpen(false)}
-                      className="flex items-start gap-2.5 rounded-md px-3 py-2 transition-colors hover:bg-[#F6F8F7]"
+                      className="flex items-start gap-2.5 rounded-lg px-3 py-2 transition-colors hover:bg-[#F6F8F7]"
                     >
                       <Icon className="mt-0.5 h-4 w-4 shrink-0 text-[#075532]" aria-hidden="true" />
                       <div>
@@ -497,6 +733,17 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
               </div>
             )}
           </div>
+
+          {/* Mobile Search Icon Button (expands animated search bar) */}
+          <button
+            type="button"
+            onClick={openMobileSearch}
+            aria-label="Open product search"
+            aria-expanded={mobileSearchOpen}
+            className="inline-flex h-9 w-9 items-center justify-center rounded-md text-[#101828] transition-colors hover:bg-[#F6F8F7] md:hidden"
+          >
+            <Search className="h-[19px] w-[19px]" aria-hidden="true" />
+          </button>
 
           {/* Wishlist */}
           <Link
@@ -548,7 +795,7 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
             {accountOpen && (
               <div
                 role="menu"
-                className="absolute right-0 top-full z-50 mt-2 w-60 rounded-lg border border-[#E2E8E5] bg-white p-1.5 shadow-lg"
+                className="absolute right-0 top-full z-50 mt-2 w-60 rounded-xl border border-[#E2E8E5] bg-white p-1.5 shadow-xl"
               >
                 {customerUser ? (
                   <>
@@ -671,12 +918,12 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
       {/* Green Category Navigation Bar */}
       <nav
         aria-label="Category navigation"
-        className="w-full border-t border-[#064529] bg-[#075532] text-white"
+        className="relative w-full border-t border-[#064529] bg-[#075532] text-white"
       >
         <div className="mx-auto flex h-10 max-w-[1440px] items-center justify-between gap-4 px-3 sm:px-6">
           <div className="flex min-w-0 items-center gap-1 overflow-x-auto sm:gap-2 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
-            {/* All Categories dropdown */}
-            <div className="relative shrink-0">
+            {/* All Categories button */}
+            <div className="shrink-0">
               <button
                 type="button"
                 onClick={() => {
@@ -692,40 +939,6 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
                 <span>All Categories</span>
                 <ChevronDown className="h-3.5 w-3.5" aria-hidden="true" />
               </button>
-
-              {allCatsOpen && (
-                <div
-                  role="menu"
-                  className="absolute left-0 top-full z-50 mt-1.5 w-64 rounded-lg border border-[#E2E8E5] bg-white p-1.5 text-[#101828] shadow-lg"
-                >
-                  <Link
-                    href="/products"
-                    onClick={() => setAllCatsOpen(false)}
-                    className="flex items-center justify-between rounded-md bg-[#E8F5EC] px-3 py-2 text-xs font-semibold text-[#075532]"
-                  >
-                    <span>View All Products</span>
-                    <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
-                  </Link>
-                  {categories.length > 0 ? (
-                    <div className="mt-1 max-h-72 overflow-y-auto">
-                      {categories.map((cat) => (
-                        <Link
-                          key={cat.id}
-                          href={`/products?category=${encodeURIComponent(cat.slug)}`}
-                          onClick={() => setAllCatsOpen(false)}
-                          className="block rounded-md px-3 py-1.5 text-xs font-medium text-[#344054] hover:bg-[#F6F8F7] hover:text-[#075532]"
-                        >
-                          {cat.name}
-                        </Link>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="px-3 py-2 text-[11px] text-[#667085]">
-                      Categories will appear here as they are published.
-                    </p>
-                  )}
-                </div>
-              )}
             </div>
 
             {visibleNavCategories.map((cat) => (
@@ -771,28 +984,198 @@ export function PublicHeader({ categories = [] }: { categories?: PublicCategoryS
             <ExternalLink className="h-3 w-3" aria-hidden="true" />
           </a>
         </div>
+
+        {/* Desktop All Categories dropdown (positioned outside overflow-x-auto so it never clips) */}
+        {allCatsOpen && (
+          <div className="pointer-events-none absolute inset-x-0 top-full z-50 mx-auto hidden max-w-[1440px] px-3 sm:px-6 md:block">
+            <div
+              role="menu"
+              className="pointer-events-auto mt-1.5 w-72 rounded-xl border border-[#E2E8E5] bg-white p-2 text-[#101828] shadow-xl"
+            >
+              <Link
+                href="/products"
+                onClick={() => setAllCatsOpen(false)}
+                className="flex items-center justify-between rounded-lg bg-[#E8F5EC] px-3 py-2 text-xs font-semibold text-[#075532] hover:bg-[#d8efe0]"
+              >
+                <span>View All Products</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Link>
+              {categories.length > 0 ? (
+                <div className="mt-1.5 max-h-72 space-y-0.5 overflow-y-auto">
+                  {categories.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                      onClick={() => setAllCatsOpen(false)}
+                      className="flex items-center gap-2 rounded-lg px-3 py-2 text-xs font-medium text-[#344054] hover:bg-[#F6F8F7] hover:text-[#075532]"
+                    >
+                      <Package className="h-3.5 w-3.5 shrink-0 text-[#075532]/80" />
+                      <span className="truncate">{cat.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="px-3 py-2 text-[11px] text-[#667085]">
+                  Categories will appear here as they are published.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
       </nav>
 
-      {/* Mobile Search Bar */}
-      <div className="border-t border-[#E2E8E5] bg-white px-3 py-2 md:hidden">
-        <form onSubmit={handleSearchSubmit} className="flex items-center">
-          <input
-            type="search"
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            placeholder="Search paper plates, cups, bowls..."
-            aria-label="Search packaging products"
-            className="h-9 flex-1 rounded-l-md border border-r-0 border-[#D0D5DD] bg-[#F6F8F7] px-3 text-xs text-[#101828] focus:border-[#075532] focus:bg-white focus:outline-none"
-          />
-          <button
-            type="submit"
-            aria-label="Search"
-            className="inline-flex h-9 w-10 items-center justify-center rounded-r-md bg-[#075532] text-white"
+      {/* Mobile All Categories Bottom Sheet (Portal to body so it stays above sticky bar) */}
+      {allCatsOpen &&
+        typeof document !== "undefined" &&
+        createPortal(
+          <div
+            className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-900/40 p-3 pb-5 backdrop-blur-[3px] md:hidden"
+            onClick={() => setAllCatsOpen(false)}
           >
-            <Search className="h-4 w-4" aria-hidden="true" />
+            <div
+              ref={mobileCatsRef}
+              role="dialog"
+              aria-modal="true"
+              aria-label="All product categories"
+              onClick={(e) => e.stopPropagation()}
+              className="w-full max-w-md rounded-2xl border border-[#E2E8E5] bg-white p-4 text-[#101828] shadow-2xl animate-in fade-in slide-in-from-bottom-4 duration-200"
+            >
+              <div className="mb-3 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <span className="inline-flex h-8 w-8 items-center justify-center rounded-lg bg-[#E8F5EC] text-[#075532]">
+                    <LayoutGrid className="h-4 w-4" aria-hidden="true" />
+                  </span>
+                  <h2 className="text-sm font-bold text-[#101828]">All Categories</h2>
+                </div>
+                <button
+                  type="button"
+                  aria-label="Close categories popup"
+                  onClick={() => setAllCatsOpen(false)}
+                  className="rounded-full p-1 text-[#667085] hover:bg-[#F6F8F7] hover:text-[#101828]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              </div>
+              <Link
+                href="/products"
+                onClick={() => setAllCatsOpen(false)}
+                className="flex items-center justify-between rounded-xl bg-[#E8F5EC] px-4 py-2.5 text-sm font-semibold text-[#075532]"
+              >
+                <span>View All Products</span>
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              {categories.length > 0 ? (
+                <div className="mt-3 max-h-64 space-y-1.5 overflow-y-auto">
+                  {categories.map((cat) => (
+                    <Link
+                      key={cat.id}
+                      href={`/products?category=${encodeURIComponent(cat.slug)}`}
+                      onClick={() => setAllCatsOpen(false)}
+                      className="flex items-center gap-2.5 rounded-xl border border-[#E2E8E5] px-3 py-2.5 text-xs font-semibold text-[#344054]"
+                    >
+                      <Package className="h-4 w-4 shrink-0 text-[#075532]" />
+                      <span className="truncate">{cat.name}</span>
+                    </Link>
+                  ))}
+                </div>
+              ) : (
+                <p className="mt-3 px-1 py-2 text-xs text-[#667085]">
+                  Categories will appear here as they are published.
+                </p>
+              )}
+              <div className="mt-3 flex flex-wrap gap-2 border-t border-[#F2F4F7] pt-3">
+                <Link
+                  href="/business"
+                  onClick={() => setAllCatsOpen(false)}
+                  className="rounded-lg border border-[#E2E8E5] px-3 py-1.5 text-xs font-semibold text-[#344054]"
+                >
+                  Bulk Order
+                </Link>
+                <Link
+                  href="/track"
+                  onClick={() => setAllCatsOpen(false)}
+                  className="rounded-lg border border-[#E2E8E5] px-3 py-1.5 text-xs font-semibold text-[#344054]"
+                >
+                  Track Order
+                </Link>
+              </div>
+            </div>
+          </div>,
+          document.body
+        )}
+
+      {/* Mobile Animated Expanding Search Overlay */}
+      <div
+        aria-hidden={!mobileSearchOpen}
+        className={cn(
+          "fixed inset-x-0 top-0 z-[70] bg-white shadow-xl transition-all duration-200 ease-out md:hidden",
+          mobileSearchOpen
+            ? "pointer-events-auto translate-y-0 opacity-100"
+            : "pointer-events-none -translate-y-full opacity-0"
+        )}
+      >
+        <div className="flex h-[64px] items-center gap-2 border-b border-[#E2E8E5] px-2.5">
+          <button
+            type="button"
+            onClick={() => setMobileSearchOpen(false)}
+            aria-label="Close search"
+            className="inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#101828] hover:bg-[#F6F8F7]"
+          >
+            <ArrowLeft className="h-5 w-5" aria-hidden="true" />
           </button>
-        </form>
+          <form
+            onSubmit={handleSearchSubmit}
+            className="flex flex-1 items-center overflow-hidden rounded-md border border-[#D0D5DD] bg-[#F6F8F7] transition-colors focus-within:border-[#075532] focus-within:bg-white focus-within:ring-1 focus-within:ring-[#075532]/20"
+          >
+            <div className="relative flex flex-1 items-center">
+              <input
+                ref={mobileSearchInputRef}
+                type="search"
+                value={searchQuery}
+                onChange={(e) => handleSearchInputChange(e.target.value)}
+                placeholder="Search paper plates, cups, bowls..."
+                aria-label="Search packaging products"
+                tabIndex={mobileSearchOpen ? 0 : -1}
+                className="h-10 w-full border-0 bg-transparent pl-3 pr-8 text-sm text-[#101828] placeholder:text-[#667085] outline-none focus:outline-none focus-visible:outline-none focus:ring-0"
+              />
+              {searchQuery ? (
+                <button
+                  type="button"
+                  onClick={() => {
+                    handleSearchInputChange("");
+                    mobileSearchInputRef.current?.focus();
+                  }}
+                  aria-label="Clear search"
+                  className="absolute right-2 rounded-full p-0.5 text-[#667085] hover:bg-[#E2E8E5] hover:text-[#101828]"
+                >
+                  <X className="h-4 w-4" aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
+            <button
+              type="submit"
+              aria-label="Search"
+              tabIndex={mobileSearchOpen ? 0 : -1}
+              className="inline-flex h-10 w-10 shrink-0 items-center justify-center bg-[#075532] text-white hover:bg-[#086B3E]"
+            >
+              <Search className="h-4 w-4" aria-hidden="true" />
+            </button>
+          </form>
+        </div>
+
+        <div className="max-h-[calc(100vh-64px)] overflow-y-auto overscroll-contain bg-white">
+          {renderSearchPanelContent({ isMobile: true })}
+        </div>
       </div>
+
+      {/* Backdrop for mobile search overlay */}
+      {mobileSearchOpen ? (
+        <div
+          aria-hidden="true"
+          onClick={() => setMobileSearchOpen(false)}
+          className="fixed inset-0 z-[65] bg-slate-900/35 backdrop-blur-[1px] transition-opacity duration-200 md:hidden"
+        />
+      ) : null}
 
       {/* Mobile Drawer */}
       {mobileOpen && (

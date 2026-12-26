@@ -1,12 +1,24 @@
+import { eq } from "drizzle-orm";
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { KeyValueList } from "@/components/data-display/DetailView";
 import { FactoryShell } from "@/components/factory/FactoryShell";
+import { ProductImageManagerCard } from "@/components/factory/ProductImageManagerCard";
 import { PublishProductButton } from "@/components/factory/PublishProductButton";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { formatINR } from "@/lib/utils";
 import { getProductDetail } from "@/modules/manufacturing/product-service";
 import { PERMISSION_CODES } from "@/server/auth/constants";
+import { getDb } from "@/server/db/client";
+import { publicProducts } from "@/server/db/schema";
+
+function slugifyProduct(input: string): string {
+  return input
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "")
+    .slice(0, 110);
+}
 
 export const metadata: Metadata = {
   title: "Product Detail — Factory Portal",
@@ -28,6 +40,13 @@ async function ProductDetailContent({
 
   const { product, variants } = detail;
   const v = variants[0];
+  const publicSlug = slugifyProduct(`${product.name}-${product.productCode}`);
+  const db = getDb();
+  const [pub] = await db
+    .select({ id: publicProducts.id, images: publicProducts.images })
+    .from(publicProducts)
+    .where(eq(publicProducts.slug, publicSlug))
+    .limit(1);
 
   return (
     <div className="space-y-6">
@@ -53,6 +72,14 @@ async function ProductDetailContent({
           />
         </CardContent>
       </Card>
+
+      <ProductImageManagerCard
+        productId={product.id}
+        productName={product.name}
+        publicSlug={publicSlug}
+        isPublished={Boolean(pub)}
+        initialImages={pub?.images ?? []}
+      />
     </div>
   );
 }
