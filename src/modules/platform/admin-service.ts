@@ -1,5 +1,5 @@
 import "server-only";
-import { and, count, desc, eq, ilike, or } from "drizzle-orm";
+import { and, count, desc, eq, ilike, inArray, or } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import { getServerEnv } from "@/config/env";
 import { recordSecurityEvent } from "@/server/auth/audit";
@@ -14,9 +14,12 @@ import {
   distributorReviewHistory,
   enquiryNotes,
   enquiryStatusHistory,
+  factoryEmployees,
   integrationConfigs,
+  membershipRoles,
   organizationMemberships,
   organizations,
+  paymentTransactions,
   permissions,
   publicCategories,
   publicEnquiries,
@@ -79,6 +82,7 @@ export async function getSuperAdminOverview() {
     pendingEnqCount,
     pendingDistCount,
     pubSwCount,
+    paymentRows,
     recentEvents,
   ] = await Promise.all([
     db.select({ status: users.status, total: count() }).from(users).groupBy(users.status),
@@ -98,6 +102,12 @@ export async function getSuperAdminOverview() {
       .where(eq(softwareProducts.publicationStatus, "published")),
     db
       .select({
+        status: paymentTransactions.status,
+        amount: paymentTransactions.amount,
+      })
+      .from(paymentTransactions),
+    db
+      .select({
         id: securityEvents.id,
         eventType: securityEvents.eventType,
         outcome: securityEvents.outcome,
@@ -110,19 +120,41 @@ export async function getSuperAdminOverview() {
 
   const totalUsers = userCounts.reduce((acc, r) => acc + r.total, 0);
   const activeUsers = userCounts.find((r) => r.status === "active")?.total ?? 0;
+  const pendingUsers = userCounts.find((r) => r.status === "pending")?.total ?? 0;
   const suspendedUsers = userCounts.find((r) => r.status === "suspended")?.total ?? 0;
+
+  let capturedRevenue = 0;
+  let capturedPayments = 0;
+  let pendingPayments = 0;
+  let failedPayments = 0;
+  for (const p of paymentRows) {
+    if (p.status === "captured") {
+      capturedPayments += 1;
+      capturedRevenue += Number(p.amount ?? 0);
+    } else if (p.status === "pending") {
+      pendingPayments += 1;
+    } else if (p.status === "failed") {
+      failedPayments += 1;
+    }
+  }
 
   return {
     configured: true,
     metrics: {
       totalUsers,
       activeUsers,
+      pendingUsers,
       suspendedUsers,
       totalOrganizations: orgCount[0]?.total ?? 0,
       publishedProducts: pubProdCount[0]?.total ?? 0,
       pendingEnquiries: pendingEnqCount[0]?.total ?? 0,
       pendingDistributors: pendingDistCount[0]?.total ?? 0,
       publishedSoftwareProducts: pubSwCount[0]?.total ?? 0,
+      totalPayments: paymentRows.length,
+      capturedPayments,
+      pendingPayments,
+      failedPayments,
+      capturedRevenue,
     },
     recentEvents,
   };
@@ -166,7 +198,57 @@ export async function listPlatformUsers(params?: {
     .limit(pageSize + 1)
     .offset((page - 1) * pageSize);
 
-  return { items: rows.slice(0, pageSize), hasNextPage: rows.length > pageSize };
+  const pageRows = rows.slice(0, pageSize);
+  const userIds = pageRows.map((u) => u.id);
+
+  const rolesByUser = new Map<string, Set<string>>();
+  if (userIds.length > 0) {
+    const [platformRoleRows, factoryRoleRows] = await Promise.all([
+      db
+        .select({ userId: userPlatformRoles.userId, roleCode: roles.code })
+        .from(userPlatformRoles)
+        .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+        .where(inArray(userPlatformRoles.userId, userIds)),
+      db
+        .select({
+          userId: organizationMemberships.userId,
+          roleCode: roles.code,
+          employmentStatus: factoryEmployees.employmentStatus,
+        })
+        .from(organizationMemberships)
+        .innerJoin(organizations, eq(organizationMemberships.organizationId, organizations.id))
+        .innerJoin(factoryEmployees, eq(factoryEmployees.membershipId, organizationMemberships.id))
+        .innerJoin(membershipRoles, eq(membershipRoles.membershipId, organizationMemberships.id))
+        .innerJoin(roles, eq(membershipRoles.roleId, roles.id))
+        .where(
+          and(
+            inArray(organizationMemberships.userId, userIds),
+            eq(organizations.organizationType, "packntry_internal"),
+            eq(organizationMemberships.status, "active"),
+            eq(factoryEmployees.employmentStatus, "active")
+          )
+        ),
+    ]);
+
+    for (const r of platformRoleRows) {
+      const set = rolesByUser.get(r.userId) ?? new Set<string>();
+      set.add(r.roleCode);
+      rolesByUser.set(r.userId, set);
+    }
+    for (const r of factoryRoleRows) {
+      const set = rolesByUser.get(r.userId) ?? new Set<string>();
+      set.add(r.roleCode);
+      rolesByUser.set(r.userId, set);
+    }
+  }
+
+  return {
+    items: pageRows.map((u) => ({
+      ...u,
+      roles: Array.from(rolesByUser.get(u.id) ?? []),
+    })),
+    hasNextPage: rows.length > pageSize,
+  };
 }
 
 export async function getPlatformUserDetail(userId: string) {
@@ -278,6 +360,12 @@ export async function listAdministrators() {
     .from(userPlatformRoles)
     .innerJoin(users, eq(userPlatformRoles.userId, users.id))
     .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+    .where(
+      and(
+        eq(roles.scope, "platform"),
+        inArray(roles.code, [ROLE_CODES.SUPER_ADMIN, ROLE_CODES.PLATFORM_ADMIN])
+      )
+    )
     .orderBy(roles.code, users.email);
 }
 

@@ -6,6 +6,7 @@ import {
   Home,
   Layers,
   LayoutDashboard,
+  Lock,
   Package,
   Shield,
   Users,
@@ -34,6 +35,7 @@ export interface AppSidebarProps {
   mobileOpen: boolean;
   onCloseMobile: () => void;
   userEmail?: string;
+  unlockedHrefs?: string[];
 }
 
 export function AppSidebar({
@@ -43,8 +45,10 @@ export function AppSidebar({
   mobileOpen,
   onCloseMobile,
   userEmail,
+  unlockedHrefs,
 }: AppSidebarProps) {
   const pathname = usePathname();
+  const unlockedSet = unlockedHrefs ? new Set(unlockedHrefs) : null;
 
   const sidebarBody = (
     <div className="flex h-full flex-col bg-surface border-r border-border">
@@ -90,26 +94,52 @@ export function AppSidebar({
             <ul className="space-y-1">
               {group.items.map((item) => {
                 const Icon = ICONS[item.iconName] ?? LayoutDashboard;
-                const active = pathname === item.href;
+                const isRootHref =
+                  item.href === "/" ||
+                  item.href === "/factory" ||
+                  item.href === "/su" ||
+                  item.href === "/customer" ||
+                  item.href === "/saas";
+                const active =
+                  pathname === item.href || (!isRootHref && pathname.startsWith(`${item.href}/`));
+                const locked = unlockedSet !== null && !unlockedSet.has(item.href);
 
                 return (
                   <li key={item.id}>
                     <Link
                       href={item.href}
                       onClick={onCloseMobile}
-                      title={collapsed ? item.label : undefined}
+                      title={
+                        locked
+                          ? `${item.label} — Pending Super Admin approval`
+                          : collapsed
+                            ? item.label
+                            : undefined
+                      }
                       aria-label={collapsed ? item.label : undefined}
                       aria-current={active ? "page" : undefined}
                       className={cn(
                         "flex items-center gap-3 rounded-[var(--radius-md)] px-3 py-2 text-sm font-medium transition-colors",
                         active
                           ? "bg-[var(--nav-active-bg)] text-[var(--nav-active-fg)]"
-                          : "text-muted-foreground hover:bg-muted-surface hover:text-foreground",
+                          : locked
+                            ? "text-muted-foreground/70 hover:bg-muted-surface hover:text-foreground"
+                            : "text-muted-foreground hover:bg-muted-surface hover:text-foreground",
                         collapsed && "justify-center px-2"
                       )}
                     >
                       <Icon className="h-[18px] w-[18px] shrink-0" aria-hidden="true" />
-                      {!collapsed && <span className="truncate">{item.label}</span>}
+                      {!collapsed && (
+                        <>
+                          <span className="flex-1 truncate">{item.label}</span>
+                          {locked && (
+                            <Lock
+                              className="h-3.5 w-3.5 shrink-0 text-amber-600/80"
+                              aria-label="Locked"
+                            />
+                          )}
+                        </>
+                      )}
                     </Link>
                   </li>
                 );

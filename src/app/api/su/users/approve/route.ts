@@ -48,6 +48,22 @@ export async function POST(request: Request) {
       throw new NotFoundError("User not found.");
     }
 
+    const existingPlatformRoles = await db
+      .select({ code: roles.code })
+      .from(userPlatformRoles)
+      .innerJoin(roles, eq(userPlatformRoles.roleId, roles.id))
+      .where(eq(userPlatformRoles.userId, targetUser.id));
+
+    if (
+      existingPlatformRoles.some(
+        (r) => r.code === ROLE_CODES.SUPER_ADMIN || r.code === ROLE_CODES.PLATFORM_ADMIN
+      )
+    ) {
+      throw new ValidationError(
+        "Cannot reassign portal roles on a Platform Administrator account."
+      );
+    }
+
     await db
       .update(users)
       .set({ status: "active", emailVerified: true, updatedAt: new Date() })

@@ -23,8 +23,13 @@ function reply(status: number, body: Record<string, unknown>) {
 export async function POST(request: Request) {
   try {
     const baseUrl = getServerEnv().BETTER_AUTH_URL ?? getPublicAppUrl();
+    const expectedOrigin = new URL(baseUrl).origin;
     const origin = request.headers.get("origin");
-    if (origin !== new URL(baseUrl).origin) {
+    const isDevLocalOrigin =
+      process.env.NODE_ENV !== "production" &&
+      origin !== null &&
+      /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin);
+    if (origin !== expectedOrigin && !isDevLocalOrigin) {
       return reply(403, { message: "Request origin is invalid." });
     }
 
@@ -63,6 +68,7 @@ export async function POST(request: Request) {
     headers.delete("content-length");
     headers.delete("cookie");
     headers.set("content-type", "application/json");
+    headers.set("origin", expectedOrigin);
     headers.set(ADMIN_PIN_HEADER, pin);
     return await getAuth().handler(
       new Request(new URL("/api/auth/sign-in/email", baseUrl), {

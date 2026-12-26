@@ -1,8 +1,10 @@
 import { redirect } from "next/navigation";
 import { Suspense, type ReactNode } from "react";
 import Link from "next/link";
+import { ArrowLeft, Lock } from "lucide-react";
 import { InlineAlert } from "@/components/feedback/Feedback";
 import type { BreadcrumbItem } from "@/components/navigation/Navigation";
+import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { getFactoryContext, type FactoryContext } from "@/modules/manufacturing/factory-context";
 import type { PermissionCode } from "@/server/auth/constants";
@@ -16,11 +18,7 @@ interface FactoryShellProps {
   children: (ctx: FactoryContext) => ReactNode;
 }
 
-async function FactoryGate({
-  requiredPermission,
-  allowPendingApproval,
-  children,
-}: FactoryShellProps) {
+async function FactoryGate({ pageTitle, requiredPermission, children }: FactoryShellProps) {
   const session = await getSession();
   if (!session) {
     redirect("/factory/login");
@@ -31,64 +29,44 @@ async function FactoryGate({
 
   const ctx = await getFactoryContext();
   if (!ctx) {
-    if (allowPendingApproval) {
-      return (
-        <div className="space-y-6">
-          <InlineAlert variant="warning" title="Account Pending Super Admin Approval">
-            You are signed in as <strong>{session.email}</strong>. Operational factory modules
-            (Employees, Products, Inventory, Manufacturing, Warehouse, Logistics, and Accounts) are
-            locked until a Super Admin approves your account as a Factory Owner on{" "}
-            <span className="font-mono">/su/users</span>.
-          </InlineAlert>
-
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            <Card>
-              <CardHeader>
-                <CardTitle>Account Status</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm text-muted-foreground">
-                <p>
-                  Signed-in Email: <strong className="text-foreground">{session.email}</strong>
-                </p>
-                <p>
-                  Factory Access: <strong className="text-amber-700">Pending Approval</strong>
-                </p>
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Locked Operations</CardTitle>
-              </CardHeader>
-              <CardContent className="text-sm text-muted-foreground">
-                Product Master, Inventory, Production, Warehouse, Logistics, and GST Accounting
-                unlock automatically once approved.
-              </CardContent>
-            </Card>
-            <Card>
-              <CardHeader>
-                <CardTitle>Customer Portal &amp; Store</CardTitle>
-              </CardHeader>
-              <CardContent className="space-y-2 text-sm text-muted-foreground">
-                <p>You can still browse the public catalogue or customer portal.</p>
-                <div className="flex gap-3 pt-1">
-                  <Link href="/products" className="text-xs font-semibold text-primary underline">
-                    Browse Products
-                  </Link>
-                  <Link href="/customer" className="text-xs font-semibold text-primary underline">
-                    Customer Portal
-                  </Link>
-                </div>
-              </CardContent>
-            </Card>
-          </div>
-        </div>
-      );
-    }
     redirect("/auth/access-denied?portal=factory&reason=no_factory_membership");
   }
   if (requiredPermission && !ctx.permissions.has(requiredPermission)) {
-    redirect(
-      `/auth/access-denied?portal=factory&reason=missing_permission&perm=${encodeURIComponent(requiredPermission)}`
+    return (
+      <div className="space-y-6">
+        <InlineAlert variant="warning" title={`${pageTitle} — Restricted Module`}>
+          Your factory role does not include the required permission to access{" "}
+          <strong>{pageTitle}</strong>. You remain signed in as <strong>{session.email}</strong>.
+        </InlineAlert>
+
+        <Card>
+          <CardHeader>
+            <CardTitle className="flex items-center gap-2">
+              <Lock className="h-4 w-4 text-muted-foreground" aria-hidden="true" />
+              <span>Access Restricted</span>
+            </CardTitle>
+          </CardHeader>
+          <CardContent className="space-y-4 text-sm text-muted-foreground">
+            <p>
+              Required permission:{" "}
+              <span className="rounded bg-background px-2 py-0.5 font-mono text-xs text-foreground">
+                {requiredPermission}
+              </span>
+            </p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              <Link href="/factory">
+                <Button
+                  variant="outline"
+                  size="sm"
+                  leftIcon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
+                >
+                  Back to Overview
+                </Button>
+              </Link>
+            </div>
+          </CardContent>
+        </Card>
+      </div>
     );
   }
 

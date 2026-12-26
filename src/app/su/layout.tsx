@@ -2,10 +2,17 @@ import { Suspense, type ReactNode } from "react";
 import { PersistentPortalFrame } from "@/components/layout/PersistentPortalFrame";
 import { PORTAL_NAVIGATION } from "@/config/navigation";
 import { PORTALS } from "@/config/portals";
-import { getSession } from "@/server/auth/guards";
+import { getSession, getUserPortalAccess } from "@/server/auth/guards";
 
 async function SuperAdminLayoutShell({ children }: { children: ReactNode }) {
   const session = await getSession().catch(() => null);
+  const isAuthorized =
+    session?.status === "active" && session.emailVerified
+      ? await getUserPortalAccess(session.userId)
+          .then((a) => a.isPlatformAdmin)
+          .catch(() => false)
+      : false;
+
   return (
     <PersistentPortalFrame
       portalName={PORTALS.su.name}
@@ -13,7 +20,9 @@ async function SuperAdminLayoutShell({ children }: { children: ReactNode }) {
       loginPath="/su/login"
       signOutRedirectTo="/su/login"
       navGroups={PORTAL_NAVIGATION.su}
-      userEmail={session?.email}
+      userEmail={isAuthorized ? session?.email : undefined}
+      hideChromeWhenUnauthorized={true}
+      isAuthorized={isAuthorized}
     >
       {children}
     </PersistentPortalFrame>

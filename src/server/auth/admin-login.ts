@@ -9,7 +9,7 @@ export function getAdminLoginConfig() {
   const password = process.env.SUPER_ADMIN_PASSWORD;
   const pin = process.env.SUPER_ADMIN_PIN;
 
-  if (!email || !id || !password || password.length < 10 || !pin || pin.length < 12) {
+  if (!email || !id || !password || password.length < 10 || !pin || pin.length < 10) {
     return null;
   }
 

@@ -96,8 +96,30 @@ export function AccessDeniedClient() {
               Complete 2FA Verification
             </Link>
           )}
+          {portal === "factory" && reason === "no_factory_membership" && (
+            <Link
+              href="/customer"
+              className="inline-flex items-center justify-center rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep"
+            >
+              Go to Customer Portal
+            </Link>
+          )}
+          {portal === "factory" && reason === "missing_permission" && (
+            <Link
+              href="/factory"
+              className="inline-flex items-center justify-center rounded-lg bg-brand-primary px-4 py-2.5 text-sm font-semibold text-white hover:bg-brand-deep"
+            >
+              Back to Factory Overview
+            </Link>
+          )}
           <Button
             type="button"
+            variant={
+              portal === "factory" &&
+              (reason === "no_factory_membership" || reason === "missing_permission")
+                ? "outline"
+                : "primary"
+            }
             onClick={handleSwitchAccount}
             loading={signingOut}
             fullWidth

@@ -25,6 +25,11 @@ import { APP_IDENTITY } from "@/config/app";
 import { getMeraVyaparPromotionConfig } from "@/modules/commerce/mera-vyapar-promo.server";
 import { getPublicLandingData } from "@/modules/commerce/public-catalogue";
 
+const DEFAULT_HERO_BADGE = "PACKAGING MANUFACTURER & WHOLESALE SUPPLIER";
+const DEFAULT_HERO_HEADING = "Premium Packaging Solutions for Every Business.";
+const DEFAULT_HERO_SUBHEADING =
+  "Packaging products and business solutions designed for retailers, distributors and growing businesses.";
+
 const ILLUSTRATIVE_TEAM_PORTRAITS = [
   {
     name: "Illustrative portrait one",
@@ -95,23 +100,17 @@ function parseCmsFaqs(raw: unknown): FaqItem[] {
   return parsed.length > 0 ? parsed : DEFAULT_LANDING_FAQS;
 }
 
-async function LandingPageContent() {
-  const [{ categories, featuredProducts, homeCms, contactSettings, landingSettings }, promo] =
-    await Promise.all([getPublicLandingData(), getMeraVyaparPromotionConfig()]);
+/**
+ * Streams only DB-backed sections below the fold so the Hero, Value Strip,
+ * and Packaging Carousel paint immediately in the initial HTML (fixing slow load & NO_LCP).
+ */
+async function LandingDynamicSections() {
+  const [{ categories, featuredProducts, homeCms, landingSettings }, promo] = await Promise.all([
+    getPublicLandingData(),
+    getMeraVyaparPromotionConfig(),
+  ]);
 
-  const heroSection = homeCms?.sections.find((s) => s.id === "hero");
   const aboutSection = homeCms?.sections.find((s) => s.id === "about");
-
-  const heroBadge =
-    typeof landingSettings?.heroBadge === "string" && landingSettings.heroBadge.trim()
-      ? landingSettings.heroBadge.trim()
-      : "PACKAGING MANUFACTURER & WHOLESALE SUPPLIER";
-
-  const heroHeading = heroSection?.heading || "Premium Packaging Solutions for Every Business.";
-  const heroSubheading =
-    heroSection?.body ||
-    "Packaging products and business solutions designed for retailers, distributors and growing businesses.";
-
   const aboutHeading = aboutSection?.heading || "Building Better Packaging for Growing Businesses.";
   const aboutBody =
     aboutSection?.body ||
@@ -137,11 +136,8 @@ async function LandingPageContent() {
   ) : null;
 
   return (
-    <PublicLayout categories={categories} contactSettings={contactSettings}>
-      <HeroSection badge={heroBadge} heading={heroHeading} subheading={heroSubheading} />
+    <>
       {promo.placement === "after_hero" ? promoSection : null}
-      <ValuePropositionStrip />
-      <PackagingSolutionsCarouselSection />
       <CategoryShowcaseSection categories={categories} />
       <FeaturedProductsSection products={featuredProducts} />
       <AboutPackntrySection heading={aboutHeading} body={aboutBody} />
@@ -160,7 +156,7 @@ async function LandingPageContent() {
       <FaqSection faqs={faqs} />
       {promo.placement === "before_footer" ? promoSection : null}
       <FinalCtaSection />
-    </PublicLayout>
+    </>
   );
 }
 
@@ -178,17 +174,27 @@ export default function HomePage() {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }}
       />
-      <Suspense
-        fallback={
-          <PublicLayout>
-            <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-20 sm:px-6">
-              <div className="h-96 animate-pulse rounded-[var(--radius-xl)] bg-muted-surface" />
-            </div>
-          </PublicLayout>
-        }
-      >
-        <LandingPageContent />
-      </Suspense>
+      <PublicLayout>
+        <HeroSection
+          badge={DEFAULT_HERO_BADGE}
+          heading={DEFAULT_HERO_HEADING}
+          subheading={DEFAULT_HERO_SUBHEADING}
+        />
+        <ValuePropositionStrip />
+        <PackagingSolutionsCarouselSection />
+        <Suspense
+          fallback={
+            <section
+              aria-label="Loading catalogue sections"
+              className="mx-auto max-w-[var(--public-max-width)] px-4 py-12 sm:px-6"
+            >
+              <div className="h-40 animate-pulse rounded-[var(--radius-xl)] bg-muted-surface" />
+            </section>
+          }
+        >
+          <LandingDynamicSections />
+        </Suspense>
+      </PublicLayout>
     </>
   );
 }

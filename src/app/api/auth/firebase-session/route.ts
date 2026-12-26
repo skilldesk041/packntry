@@ -10,6 +10,8 @@ import { toSafeErrorResponse } from "@/server/errors";
 
 const bodySchema = z.object({
   idToken: z.string().min(20).max(8192),
+  portal: z.enum(["customer", "factory", "saas"]).optional(),
+  intent: z.enum(["login", "customer_register"]).optional(),
 });
 
 export async function POST(request: Request) {
@@ -25,6 +27,8 @@ export async function POST(request: Request) {
 
     const result = await createFirebaseDatabaseSession({
       idToken: parsed.data.idToken,
+      portal: parsed.data.portal,
+      intent: parsed.data.intent,
       ipAddress: request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || null,
       userAgent: request.headers.get("user-agent") || null,
     });
@@ -32,6 +36,9 @@ export async function POST(request: Request) {
     const response = NextResponse.json({
       ok: true,
       emailVerified: result.emailVerified,
+      hasFactoryAccess: result.hasFactoryAccess,
+      isPlatformAdmin: result.isPlatformAdmin,
+      customerTier: result.customerTier,
     });
 
     response.cookies.set(FIREBASE_SESSION_COOKIE, result.signedCookieValue, {

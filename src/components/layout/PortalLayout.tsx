@@ -12,6 +12,7 @@ export interface PortalLayoutProps {
   breadcrumbs?: BreadcrumbItem[];
   navGroups: NavGroupConfig[];
   userEmail?: string;
+  unlockedHrefs?: string[];
   signOutRedirectTo?: string;
   children: ReactNode;
 }
@@ -22,6 +23,7 @@ export function PortalLayout({
   breadcrumbs,
   navGroups,
   userEmail,
+  unlockedHrefs,
   signOutRedirectTo,
   children,
 }: PortalLayoutProps) {
@@ -37,6 +39,7 @@ export function PortalLayout({
         mobileOpen={mobileOpen}
         onCloseMobile={() => setMobileOpen(false)}
         userEmail={userEmail}
+        unlockedHrefs={unlockedHrefs}
       />
       <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
         <AppHeader

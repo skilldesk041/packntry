@@ -11,6 +11,54 @@ interface PlatformUserRow {
   emailVerified: boolean;
   twoFactorEnabled: boolean;
   status: string;
+  roles: string[];
+}
+
+const ROLE_LABELS: Record<string, { label: string; className: string }> = {
+  super_admin: {
+    label: "Super Admin",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  },
+  platform_admin: {
+    label: "Platform Admin",
+    className: "border-emerald-200 bg-emerald-50 text-emerald-800",
+  },
+  factory_owner: {
+    label: "Factory Owner",
+    className: "border-indigo-200 bg-indigo-50 text-indigo-800",
+  },
+  factory_manager: {
+    label: "Factory Manager",
+    className: "border-indigo-200 bg-indigo-50 text-indigo-800",
+  },
+  factory_employee: {
+    label: "Factory Employee",
+    className: "border-sky-200 bg-sky-50 text-sky-800",
+  },
+  customer_retail: {
+    label: "Retail Customer",
+    className: "border-slate-200 bg-slate-50 text-slate-700",
+  },
+  customer_business: {
+    label: "Business Customer",
+    className: "border-slate-200 bg-slate-50 text-slate-700",
+  },
+  customer_distributor: {
+    label: "Distributor",
+    className: "border-purple-200 bg-purple-50 text-purple-800",
+  },
+};
+
+function extractApiError(data: unknown, status: number): string {
+  if (data && typeof data === "object" && "error" in data) {
+    const err = (data as { error?: unknown }).error;
+    if (typeof err === "string") return err;
+    if (err && typeof err === "object" && "message" in err) {
+      const msg = (err as { message?: unknown }).message;
+      if (typeof msg === "string") return msg;
+    }
+  }
+  return `Request failed (${status})`;
 }
 
 export function UsersManagementClient({ users }: { users: PlatformUserRow[] }) {
@@ -32,14 +80,14 @@ export function UsersManagementClient({ users }: { users: PlatformUserRow[] }) {
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ userId, roleType }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error ?? `Failed (${res.status})`);
+        throw new Error(extractApiError(data, res.status));
       }
       setMessage(
         roleType === "factory_owner"
-          ? "User approved as Factory Owner! They can now sign in at /factory/login."
-          : "User approved as Customer! They can now sign in at /customer/login."
+          ? "User approved as Factory Owner! They can now access all Factory Portal modules."
+          : "User approved as Customer! They can now access the Customer Portal."
       );
       router.refresh();
     } catch (err) {
@@ -63,9 +111,9 @@ export function UsersManagementClient({ users }: { users: PlatformUserRow[] }) {
           reason: `Super Admin set status to ${nextStatus}`,
         }),
       });
-      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      const data = await res.json().catch(() => ({}));
       if (!res.ok) {
-        throw new Error(data.error ?? `Status update failed (${res.status})`);
+        throw new Error(extractApiError(data, res.status));
       }
       setMessage(`User status updated to ${nextStatus}.`);
       router.refresh();
@@ -95,8 +143,8 @@ export function UsersManagementClient({ users }: { users: PlatformUserRow[] }) {
             <tr>
               <th className="py-2 pr-4">Email</th>
               <th className="py-2 pr-4">Name</th>
+              <th className="py-2 pr-4">Current Role</th>
               <th className="py-2 pr-4">Verified</th>
-              <th className="py-2 pr-4">MFA</th>
               <th className="py-2 pr-4">Status</th>
               <th className="py-2">Approve / Actions</th>
             </tr>
@@ -104,12 +152,43 @@ export function UsersManagementClient({ users }: { users: PlatformUserRow[] }) {
           <tbody className="divide-y divide-border">
             {users.map((u) => {
               const busy = busyId === u.id;
+              const isSuperAdmin =
+                u.roles.includes("super_admin") || u.roles.includes("platform_admin");
+              const isFactoryOwner = u.roles.includes("factory_owner");
+              const isCustomer =
+                u.roles.includes("customer_retail") ||
+                u.roles.includes("customer_business") ||
+                u.roles.includes("customer_distributor");
+
               return (
                 <tr key={u.id}>
                   <td className="py-2.5 pr-4 font-medium text-foreground">{u.email}</td>
                   <td className="py-2.5 pr-4 text-muted-foreground">{u.displayName ?? "—"}</td>
+                  <td className="py-2.5 pr-4">
+                    <div className="flex flex-wrap gap-1.5">
+                      {u.roles.length === 0 ? (
+                        <span className="inline-flex rounded-full border border-amber-200 bg-amber-50 px-2 py-0.5 text-xs font-medium text-amber-800">
+                          Pending Approval
+                        </span>
+                      ) : (
+                        u.roles.map((code) => {
+                          const meta = ROLE_LABELS[code] ?? {
+                            label: code,
+                            className: "border-border bg-muted-surface text-foreground",
+                          };
+                          return (
+                            <span
+                              key={code}
+                              className={`inline-flex rounded-full border px-2 py-0.5 text-xs font-medium ${meta.className}`}
+                            >
+                              {meta.label}
+                            </span>
+                          );
+                        })
+                      )}
+                    </div>
+                  </td>
                   <td className="py-2.5 pr-4">{u.emailVerified ? "Yes" : "No"}</td>
-                  <td className="py-2.5 pr-4">{u.twoFactorEnabled ? "Enabled" : "Off"}</td>
                   <td className="py-2.5 pr-4">
                     <StatusBadge
                       status={
@@ -124,32 +203,41 @@ export function UsersManagementClient({ users }: { users: PlatformUserRow[] }) {
                   </td>
                   <td className="py-2.5">
                     <div className="flex flex-wrap gap-2">
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleApprove(u.id, "factory_owner")}
-                        className="rounded-md bg-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-primary/90 disabled:opacity-50"
-                      >
-                        Approve Factory Owner
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() => handleApprove(u.id, "customer_retail")}
-                        className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted/40 disabled:opacity-50"
-                      >
-                        Approve Customer
-                      </button>
-                      <button
-                        type="button"
-                        disabled={busy}
-                        onClick={() =>
-                          handleStatusToggle(u.id, u.status === "active" ? "suspended" : "active")
-                        }
-                        className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
-                      >
-                        {u.status === "active" ? "Suspend" : "Activate"}
-                      </button>
+                      {!isSuperAdmin && !isFactoryOwner && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleApprove(u.id, "factory_owner")}
+                          className="rounded-md bg-brand-primary px-2.5 py-1 text-xs font-medium text-white hover:bg-brand-primary-hover disabled:opacity-50"
+                        >
+                          Approve Factory Owner
+                        </button>
+                      )}
+                      {!isSuperAdmin && !isCustomer && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() => handleApprove(u.id, "customer_retail")}
+                          className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-foreground hover:bg-muted-surface disabled:opacity-50"
+                        >
+                          Approve Customer
+                        </button>
+                      )}
+                      {!isSuperAdmin && (
+                        <button
+                          type="button"
+                          disabled={busy}
+                          onClick={() =>
+                            handleStatusToggle(u.id, u.status === "active" ? "suspended" : "active")
+                          }
+                          className="rounded-md border border-border px-2.5 py-1 text-xs font-medium text-muted-foreground hover:text-foreground disabled:opacity-50"
+                        >
+                          {u.status === "active" ? "Suspend" : "Activate"}
+                        </button>
+                      )}
+                      {isSuperAdmin && (
+                        <span className="text-xs text-muted-foreground">Protected admin</span>
+                      )}
                     </div>
                   </td>
                 </tr>

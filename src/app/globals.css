@@ -2,6 +2,11 @@
 @import "../styles/tokens.css";
 
 @theme inline {
+  --color-primary: var(--brand-primary);
+  --color-primary-hover: var(--brand-primary-hover);
+  --color-primary-foreground: var(--brand-primary-foreground);
+  --color-muted: var(--muted-surface);
+
   --color-brand-primary: var(--brand-primary);
   --color-brand-primary-hover: var(--brand-primary-hover);
   --color-brand-primary-foreground: var(--brand-primary-foreground);
@@ -56,14 +61,13 @@ h6 {
 @media (prefers-reduced-motion: no-preference) {
   html {
     scroll-behavior: smooth;
-    scroll-snap-type: y proximity;
     scroll-padding-top: 4rem;
   }
 
   @keyframes packntry-fade-up {
     from {
-      opacity: 0;
-      transform: translate3d(0, 14px, 0);
+      opacity: 1;
+      transform: translate3d(0, 10px, 0);
     }
     to {
       opacity: 1;
@@ -72,7 +76,7 @@ h6 {
   }
 
   .animate-hero-enter {
-    animation: packntry-fade-up 650ms cubic-bezier(0.22, 1, 0.36, 1) both;
+    animation: packntry-fade-up 450ms cubic-bezier(0.22, 1, 0.36, 1) both;
   }
 }
 

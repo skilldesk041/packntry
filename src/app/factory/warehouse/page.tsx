@@ -42,7 +42,7 @@ const WAREHOUSE_MODULES = [
   {
     href: "/factory/warehouse/dispatch",
     label: "Dispatch & Handover",
-    desc: "Manifests & Phase 14 contracts",
+    desc: "Dispatch manifests & logistics handoff",
   },
   {
     href: "/factory/warehouse/returns",

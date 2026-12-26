@@ -3,6 +3,7 @@ import { and, eq } from "drizzle-orm";
 import { verifyRazorpayWebhookSignature } from "@/modules/manufacturing/finance-math";
 import { getDb } from "@/server/db/client";
 import { paymentTransactions } from "@/server/db/schema";
+import { getRazorpayServerConfig } from "@/server/payments/razorpay-config";
 
 interface RazorpayWebhookPayload {
   event?: string;
@@ -25,7 +26,8 @@ interface RazorpayWebhookPayload {
 }
 
 export async function POST(request: Request) {
-  const secret = process.env.RAZORPAY_WEBHOOK_SECRET;
+  const rzpConfig = await getRazorpayServerConfig();
+  const secret = rzpConfig?.webhookSecret ?? process.env.RAZORPAY_WEBHOOK_SECRET;
   if (!secret || secret.trim().length === 0) {
     return NextResponse.json(
       { error: "Razorpay webhook secret is not configured." },

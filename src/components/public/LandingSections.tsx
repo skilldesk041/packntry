@@ -248,7 +248,7 @@ const PACKAGING_USE_CASE_SLIDES: CarouselItem[] = [
 
 export function PackagingSolutionsCarouselSection() {
   return (
-    <section className="snap-start border-b border-border bg-background lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
+    <section className="border-b border-border bg-background lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto w-full max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-16">
         <RevealOnScroll>
           <div className="text-center">
@@ -286,7 +286,7 @@ export function HeroSection({
   subheading: string;
 }) {
   return (
-    <section className="relative snap-start overflow-hidden bg-brand-deep text-white lg:flex lg:min-h-[calc(100svh-4rem)] lg:items-center">
+    <section className="relative overflow-hidden bg-brand-deep text-white lg:flex lg:min-h-[calc(100svh-4rem)] lg:items-center">
       <div className="mx-auto grid max-w-[var(--public-max-width)] grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:gap-12 lg:py-24">
         <div className="lg:col-span-6">
           <p className="animate-hero-enter inline-flex items-center rounded-full border border-emerald-700/80 bg-brand-primary/70 px-3.5 py-1 text-xs font-semibold uppercase tracking-wider text-emerald-100">
@@ -348,6 +348,7 @@ export function HeroSection({
                 alt="Disposable paper cups, food boxes, bowls, and kraft packaging products"
                 fill
                 priority
+                fetchPriority="high"
                 sizes="(max-width: 1024px) 100vw, 600px"
                 className="object-cover"
               />
@@ -386,7 +387,7 @@ export function ValuePropositionStrip() {
 
 export function CategoryShowcaseSection({ categories }: { categories: PublicCategorySummary[] }) {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
+    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-foreground sm:text-4xl">
@@ -450,7 +451,7 @@ export function FeaturedProductsSection({ products }: { products: PublicProductS
   if (products.length === 0) return null;
 
   return (
-    <section className="snap-start border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
+    <section className="border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
         <div className="flex flex-col items-start justify-between gap-4 sm:flex-row sm:items-end">
           <div>
@@ -532,7 +533,7 @@ export function FeaturedProductsSection({ products }: { products: PublicProductS
 
 export function AboutPackntrySection({ heading, body }: { heading: string; body: string }) {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
+    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="grid grid-cols-1 gap-8 rounded-[var(--radius-xl)] border border-border bg-surface p-8 sm:p-10 lg:grid-cols-12 lg:items-center">
           <div className="lg:col-span-7">
@@ -576,7 +577,7 @@ export function AboutPackntrySection({ heading, body }: { heading: string; body:
 
 export function ManufacturingShowcaseSection({ videoUrl }: { videoUrl: string | null }) {
   return (
-    <section className="snap-start border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
+    <section className="border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto grid max-w-[var(--public-max-width)] grid-cols-1 items-center gap-10 px-4 py-14 sm:px-6 lg:grid-cols-12 lg:py-24">
         <RevealOnScroll variant="slide-in" className="lg:col-span-6">
           <div className="overflow-hidden rounded-[var(--radius-xl)] border border-border bg-background shadow-sm">
@@ -643,7 +644,7 @@ export function ManufacturingShowcaseSection({ videoUrl }: { videoUrl: string | 
 
 export function ProcessTimelineSection() {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
+    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
@@ -684,7 +685,7 @@ export function ProcessTimelineSection() {
 
 export function WholesaleSolutionsSection() {
   return (
-    <section className="snap-start bg-brand-deep text-white lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
+    <section className="bg-brand-deep text-white lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
         <div className="grid grid-cols-1 gap-10 lg:grid-cols-12 lg:items-center">
           <RevealOnScroll className="lg:col-span-5">
@@ -748,7 +749,7 @@ export function WholesaleSolutionsSection() {
 
 export function DistributorPartnershipSection() {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
+    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="grid grid-cols-1 items-center gap-8 rounded-[var(--radius-xl)] border border-border bg-brand-light-green/50 p-8 sm:p-10 lg:grid-cols-12">
           <div className="lg:col-span-7">
@@ -910,7 +911,7 @@ export function MeraVyaparShowcaseSection({
 
 export function WhyChoosePackntrySection() {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
+    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <RevealOnScroll>
         <div className="mx-auto max-w-2xl text-center">
           <p className="text-xs font-semibold uppercase tracking-wider text-brand-primary">
@@ -952,7 +953,7 @@ export function VerifiedTestimonialsSection({
   if (testimonials.length === 0) return null;
 
   return (
-    <section className="snap-start border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
+    <section className="border-y border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-24">
         <div className="mx-auto max-w-2xl text-center">
           <h2 className="text-3xl font-bold tracking-tight text-foreground">
@@ -983,7 +984,7 @@ export function VerifiedTestimonialsSection({
 
 export function FaqSection({ faqs }: { faqs: FaqItem[] }) {
   return (
-    <section className="mx-auto max-w-[var(--public-max-width)] snap-start px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
+    <section className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center lg:py-20">
       <div className="mx-auto max-w-3xl">
         <RevealOnScroll>
           <div className="text-center">
@@ -1005,7 +1006,7 @@ export function FaqSection({ faqs }: { faqs: FaqItem[] }) {
 
 export function FinalCtaSection() {
   return (
-    <section className="snap-start border-t border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
+    <section className="border-t border-border bg-surface lg:flex lg:min-h-[calc(100svh-4rem)] lg:flex-col lg:justify-center">
       <div className="mx-auto max-w-[var(--public-max-width)] px-4 py-14 sm:px-6 lg:py-20">
         <RevealOnScroll>
           <div className="rounded-[var(--radius-xl)] bg-brand-primary px-6 py-12 text-center text-white sm:px-12">
