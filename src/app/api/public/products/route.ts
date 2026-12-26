@@ -1,14 +1,20 @@
 import { NextResponse } from "next/server";
-import { getPublishedCategories, getPublishedProducts } from "@/modules/commerce/public-catalogue";
+import {
+  getPublishedCategories,
+  searchPublishedProducts,
+} from "@/modules/commerce/public-catalogue";
 import { toSafeErrorResponse, ValidationError } from "@/server/errors";
 import { productCatalogueQuerySchema } from "@/validations/public";
 
 export async function GET(request: Request) {
   try {
     const url = new URL(request.url);
+    const searchParam = url.searchParams.get("q") ?? url.searchParams.get("search") ?? undefined;
     const parsed = productCatalogueQuerySchema.safeParse({
       category: url.searchParams.get("category") ?? undefined,
-      search: url.searchParams.get("search") ?? undefined,
+      search: searchParam,
+      material: url.searchParams.get("material") ?? undefined,
+      sort: url.searchParams.get("sort") ?? undefined,
       page: url.searchParams.get("page") ?? 1,
       pageSize: url.searchParams.get("pageSize") ?? 12,
     });
@@ -17,11 +23,24 @@ export async function GET(request: Request) {
       throw new ValidationError("Invalid product catalogue query parameters.");
     }
 
-    const [categories, products] = await Promise.all([
+    const rawMin = url.searchParams.get("minPrice");
+    const rawMax = url.searchParams.get("maxPrice");
+    const minPrice = rawMin !== null && rawMin !== "" ? Number(rawMin) : undefined;
+    const maxPrice = rawMax !== null && rawMax !== "" ? Number(rawMax) : undefined;
+    const size = url.searchParams.get("size")?.trim() || undefined;
+    const wholesaleOnly = url.searchParams.get("wholesale") === "1";
+
+    const [categories, result] = await Promise.all([
       getPublishedCategories(),
-      getPublishedProducts({
+      searchPublishedProducts({
+        q: parsed.data.search,
         categorySlug: parsed.data.category,
-        search: parsed.data.search,
+        material: parsed.data.material,
+        size,
+        wholesaleOnly,
+        minPrice: Number.isFinite(minPrice) ? minPrice : undefined,
+        maxPrice: Number.isFinite(maxPrice) ? maxPrice : undefined,
+        sort: parsed.data.sort,
         page: parsed.data.page,
         pageSize: parsed.data.pageSize,
       }),
@@ -30,8 +49,10 @@ export async function GET(request: Request) {
     return NextResponse.json(
       {
         categories,
-        items: products.items,
-        hasNextPage: products.hasNextPage,
+        items: result.items,
+        totalCount: result.totalCount,
+        hasNextPage: result.hasNextPage,
+        facets: result.facets,
       },
       { status: 200 }
     );
