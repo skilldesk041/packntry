@@ -1,8 +1,7 @@
 import { Suspense, type ReactNode } from "react";
-import { PersistentPortalFrame } from "@/components/layout/PersistentPortalFrame";
-import { PORTAL_NAVIGATION } from "@/config/navigation";
-import { PORTALS } from "@/config/portals";
+import { FactoryPortalFrame } from "@/components/factory/FactoryPortalFrame";
 import { getFactoryContext } from "@/modules/manufacturing/factory-context";
+import { getFactoryDashboardData } from "@/modules/manufacturing/factory-dashboard-service";
 import { getSession } from "@/server/auth/guards";
 
 async function FactoryLayoutShell({ children }: { children: ReactNode }) {
@@ -12,19 +11,27 @@ async function FactoryLayoutShell({ children }: { children: ReactNode }) {
       ? await getFactoryContext().catch(() => null)
       : null;
 
+  const summary = factoryCtx
+    ? await getFactoryDashboardData(
+        factoryCtx.organizationId,
+        factoryCtx.organizationName,
+        "30"
+      ).catch(() => null)
+    : null;
+
   return (
-    <PersistentPortalFrame
-      portalName={PORTALS.factory.name}
-      portalHref="/factory"
+    <FactoryPortalFrame
       loginPath="/factory/login"
       signOutRedirectTo="/factory/login"
-      navGroups={PORTAL_NAVIGATION.factory}
-      userEmail={factoryCtx ? session?.email : undefined}
-      hideChromeWhenUnauthorized={true}
       isAuthorized={Boolean(factoryCtx)}
+      factoryName={summary?.factoryProfile.factoryName ?? factoryCtx?.organizationName}
+      factoryCode={factoryCtx?.employeeCode}
+      isVerified={summary?.factoryProfile.isVerified ?? false}
+      userName={factoryCtx?.fullName ?? session?.displayName ?? undefined}
+      userEmail={factoryCtx ? session?.email : undefined}
     >
       {children}
-    </PersistentPortalFrame>
+    </FactoryPortalFrame>
   );
 }
 

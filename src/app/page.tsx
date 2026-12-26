@@ -21,9 +21,11 @@ import {
   WhyChoosePackntrySection,
   type VerifiedTestimonial,
 } from "@/components/public/LandingSections";
+import { FloatingNavbar } from "@/components/ui/floating-navbar";
 import { APP_IDENTITY } from "@/config/app";
 import { getMeraVyaparPromotionConfig } from "@/modules/commerce/mera-vyapar-promo.server";
 import { getPublicLandingData } from "@/modules/commerce/public-catalogue";
+import { getMobileFloatingDockEnabled } from "@/modules/platform/ui-settings.server";
 
 const DEFAULT_HERO_BADGE = "PACKAGING MANUFACTURER & WHOLESALE SUPPLIER";
 const DEFAULT_HERO_HEADING = "Premium Packaging Solutions for Every Business.";
@@ -160,6 +162,12 @@ async function LandingDynamicSections() {
   );
 }
 
+async function ConditionalDock() {
+  const enabled = await getMobileFloatingDockEnabled();
+  if (!enabled) return null;
+  return <FloatingNavbar />;
+}
+
 export default function HomePage() {
   const jsonLd = {
     "@context": "https://schema.org",
@@ -193,6 +201,9 @@ export default function HomePage() {
           }
         >
           <LandingDynamicSections />
+        </Suspense>
+        <Suspense fallback={null}>
+          <ConditionalDock />
         </Suspense>
       </PublicLayout>
     </>

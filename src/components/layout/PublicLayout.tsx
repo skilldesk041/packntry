@@ -30,10 +30,12 @@ export function PublicLayout({
   children,
   categories = [],
   contactSettings = null,
+  showMobileFloatingDock = false,
 }: {
   children: ReactNode;
   categories?: PublicCategorySummary[];
   contactSettings?: Record<string, unknown> | null;
+  showMobileFloatingDock?: boolean;
 }) {
   const phone = typeof contactSettings?.phone === "string" ? contactSettings.phone.trim() : "";
   const email = typeof contactSettings?.email === "string" ? contactSettings.email.trim() : "";
@@ -310,9 +312,11 @@ export function PublicLayout({
           </div>
         </div>
       </footer>
-      <Suspense fallback={null}>
-        <FloatingNavbar />
-      </Suspense>
+      {showMobileFloatingDock && (
+        <Suspense fallback={null}>
+          <FloatingNavbar />
+        </Suspense>
+      )}
     </div>
   );
 }
