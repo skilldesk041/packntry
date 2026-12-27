@@ -9,6 +9,7 @@ import { InlineAlert } from "@/components/feedback/Feedback";
 import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
+import { invalidateClientCustomerSession } from "@/lib/customer-session-client";
 
 export interface QuickLoginModalProps {
   open: boolean;
@@ -76,6 +77,7 @@ export function QuickLoginModal({
       setStatusMessage(
         `Signed in as ${cred.user.displayName || cred.user.email}. Taking you to checkout...`
       );
+      invalidateClientCustomerSession();
       onSuccess?.();
       onClose();
       router.push(redirectTo);

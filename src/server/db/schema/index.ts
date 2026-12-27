@@ -551,3 +551,5 @@ export * from "@/server/db/schema/manufacturing/logistics";
 export * from "@/server/db/schema/manufacturing/finance";
 export * from "@/server/db/schema/manufacturing/operations";
 export * from "@/server/db/schema/manufacturing/customer-portal";
+export * from "@/server/db/schema/manufacturing/hr";
+export * from "@/server/db/schema/manufacturing/factory-settings";

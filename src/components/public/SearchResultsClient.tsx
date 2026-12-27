@@ -25,6 +25,7 @@ import { EmptyState } from "@/components/feedback/Feedback";
 import { Breadcrumbs } from "@/components/navigation/Navigation";
 import { ProductImage } from "@/components/shared/ProductImage";
 import { Button } from "@/components/ui/Button";
+import { getClientCustomerSession } from "@/lib/customer-session-client";
 import { cn, formatINR } from "@/lib/utils";
 import type {
   PublicCategorySummary,
@@ -306,8 +307,8 @@ export function SearchResultsClient({
   async function handleBuyNow(product: PublicProductSummary, variantName?: string) {
     addProductToCart(product, variantName);
     try {
-      const res = await fetch("/api/customer/profile", { cache: "no-store" });
-      if (res.ok) {
+      const state = await getClientCustomerSession({ force: true });
+      if (state.authenticated) {
         router.push("/customer/checkout");
         return;
       }

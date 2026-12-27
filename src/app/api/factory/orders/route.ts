@@ -1,7 +1,13 @@
-import { and, desc, eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireFactoryContext } from "@/modules/manufacturing/factory-context";
+import { getFactoryOrdersDashboardData } from "@/modules/manufacturing/factory-orders-service";
+import {
+  canTransitionOrderStatus,
+  getNextAllowedStatuses,
+} from "@/modules/manufacturing/order-state-machine";
+import { recordSecurityEvent } from "@/server/auth/audit";
 import { PERMISSION_CODES } from "@/server/auth/constants";
 import { getDb } from "@/server/db/client";
 import {
@@ -29,32 +35,8 @@ const updateFulfillmentSchema = z.object({
 export async function GET() {
   try {
     const ctx = await requireFactoryContext(PERMISSION_CODES.FACTORY_DASHBOARD_READ);
-    const db = getDb();
-
-    const rows = await db
-      .select({
-        orderItemId: marketplaceOrderItems.id,
-        orderId: marketplaceOrders.id,
-        orderNumber: marketplaceOrders.orderNumber,
-        productName: marketplaceOrderItems.productNameSnapshot,
-        quantity: marketplaceOrderItems.quantity,
-        unitPrice: marketplaceOrderItems.unitPriceSnapshot,
-        lineTotal: marketplaceOrderItems.lineTotal,
-        fulfillmentStatus: marketplaceOrderItems.fulfillmentStatus,
-        paymentStatus: marketplaceOrders.paymentStatus,
-        shippingAddress: marketplaceOrders.shippingAddressSnapshot,
-        createdAt: marketplaceOrders.createdAt,
-      })
-      .from(marketplaceOrderItems)
-      .innerJoin(marketplaceOrders, eq(marketplaceOrderItems.orderId, marketplaceOrders.id))
-      .where(eq(marketplaceOrderItems.organizationId, ctx.organizationId))
-      .orderBy(desc(marketplaceOrders.createdAt))
-      .limit(100);
-
-    return NextResponse.json(
-      { ok: true, data: rows },
-      { headers: { "Cache-Control": "no-store" } }
-    );
+    const data = await getFactoryOrdersDashboardData(ctx.organizationId);
+    return NextResponse.json({ ok: true, data }, { headers: { "Cache-Control": "no-store" } });
   } catch (error) {
     const safe = toSafeErrorResponse(error);
     return NextResponse.json(safe.body, {
@@ -79,6 +61,7 @@ export async function PATCH(request: Request) {
         .select({
           id: marketplaceOrderItems.id,
           orderId: marketplaceOrderItems.orderId,
+          currentStatus: marketplaceOrderItems.fulfillmentStatus,
           orderNumber: marketplaceOrders.orderNumber,
           userId: marketplaceOrders.userId,
         })
@@ -94,6 +77,15 @@ export async function PATCH(request: Request) {
 
       if (!item) {
         throw new NotFoundError("Order item not found for this factory.");
+      }
+
+      if (!canTransitionOrderStatus(item.currentStatus, parsed.data.fulfillmentStatus)) {
+        const allowed = getNextAllowedStatuses(item.currentStatus);
+        throw new ValidationError(
+          allowed.length > 0
+            ? `Cannot transition order from '${item.currentStatus}' to '${parsed.data.fulfillmentStatus}'. Allowed: ${allowed.join(", ")}.`
+            : `Order is already '${item.currentStatus}' and cannot be modified.`
+        );
       }
 
       await tx
@@ -122,7 +114,20 @@ export async function PATCH(request: Request) {
         linkHref: "/customer/track",
       });
 
-      return { orderItemId: item.id, status: parsed.data.fulfillmentStatus };
+      return {
+        orderItemId: item.id,
+        previousStatus: item.currentStatus,
+        status: parsed.data.fulfillmentStatus,
+      };
+    });
+
+    await recordSecurityEvent({
+      eventType: "factory.order.status_updated",
+      actorUserId: ctx.user.userId,
+      organizationId: ctx.organizationId,
+      targetId: result.orderItemId,
+      outcome: "success",
+      metadata: { from: result.previousStatus, to: result.status },
     });
 
     return NextResponse.json(

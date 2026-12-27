@@ -35,6 +35,7 @@ import { QuickLoginModal } from "@/components/auth/QuickLoginModal";
 import { KeyValueList } from "@/components/data-display/DetailView";
 import { EnquiryForm } from "@/components/public/EnquiryForm";
 import { FormattedProductDescription } from "@/components/public/FormattedProductDescription";
+import { getClientCustomerSession } from "@/lib/customer-session-client";
 import { cn, formatINR } from "@/lib/utils";
 import type {
   PublicProductDetail,
@@ -190,8 +191,8 @@ export function ProductDetailClient({
     );
     setBuyingNow(true);
     try {
-      const res = await fetch("/api/customer/profile", { cache: "no-store" });
-      if (res.ok) {
+      const state = await getClientCustomerSession({ force: true });
+      if (state.authenticated) {
         router.push("/customer/checkout");
         return;
       }

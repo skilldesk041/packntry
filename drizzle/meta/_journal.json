@@ -120,6 +120,20 @@
       "when": 1798265945704,
       "tag": "0016_customer_portal_mvp",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1798332200000,
+      "tag": "0017_hr_hub_payroll",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1798333000000,
+      "tag": "0018_factory_settings_center",
+      "breakpoints": true
     }
   ]
 }
