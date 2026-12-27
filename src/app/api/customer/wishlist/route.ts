@@ -29,7 +29,7 @@ export async function POST(request: Request) {
     if (!parsed.success) {
       throw new ValidationError("Valid productId is required.");
     }
-    const result = await toggleWishlistItem(user.userId, parsed.data.productId);
+    const result = await toggleWishlistItem(user.userId, parsed.data.productId, parsed.data.action);
     return NextResponse.json(
       { ok: true, data: result },
       { headers: { "Cache-Control": "no-store" } }

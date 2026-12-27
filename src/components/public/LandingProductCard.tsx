@@ -2,10 +2,15 @@
 
 import { Check, Heart, ShoppingCart } from "lucide-react";
 import Link from "next/link";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { QuickLoginModal } from "@/components/auth/QuickLoginModal";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { ProductImage } from "@/components/shared/ProductImage";
+import {
+  getClientWishlistIds,
+  mutateWishlistItem,
+  subscribeWishlistIds,
+} from "@/lib/wishlist-client";
 import { cn, formatINR } from "@/lib/utils";
 import type { PublicProductSummary } from "@/modules/commerce/public-catalogue";
 
@@ -21,6 +26,20 @@ export function LandingProductCard({
   const [wishlisted, setWishlisted] = useState(initialWishlisted);
   const [wishlistBusy, setWishlistBusy] = useState(false);
   const [loginOpen, setLoginOpen] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    void getClientWishlistIds().then((ids) => {
+      if (active) setWishlisted(ids.has(product.id));
+    });
+    const unsubscribe = subscribeWishlistIds((ids) => {
+      if (active) setWishlisted(ids.has(product.id));
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [product.id]);
 
   const firstImage = product.images[0];
   const numericPrice = Number(product.publicPriceInr ?? 0);
@@ -47,27 +66,14 @@ export function LandingProductCard({
     if (wishlistBusy) return;
     setWishlistBusy(true);
     try {
-      const res = await fetch("/api/customer/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: product.id }),
-      });
-      if (res.status === 401) {
+      const result = await mutateWishlistItem(product.id, "toggle");
+      if (result.status === "unauthenticated") {
         setLoginOpen(true);
         return;
       }
-      if (res.ok) {
-        const json = (await res.json()) as { data?: { added?: boolean; wishlisted?: boolean } };
-        const nextState =
-          typeof json.data?.added === "boolean"
-            ? json.data.added
-            : typeof json.data?.wishlisted === "boolean"
-              ? json.data.wishlisted
-              : !wishlisted;
-        setWishlisted(nextState);
+      if (result.status === "ok") {
+        setWishlisted(result.saved);
       }
-    } catch {
-      // keep existing state on network error
     } finally {
       setWishlistBusy(false);
     }

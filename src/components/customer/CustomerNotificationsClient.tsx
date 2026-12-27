@@ -3,6 +3,7 @@
 import { Bell, CheckCheck } from "lucide-react";
 import Link from "next/link";
 import { useState } from "react";
+import { useCustomerPortal } from "@/components/customer/CustomerPortalContext";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
@@ -19,6 +20,7 @@ export interface NotificationItem {
 
 export function CustomerNotificationsClient({ initial }: { initial: NotificationItem[] }) {
   const [items, setItems] = useState(initial);
+  const { adjustUnreadNotifications, setUnreadNotifications } = useCustomerPortal();
   const unreadCount = items.filter((n) => !n.isRead).length;
 
   async function markOne(id: string) {
@@ -29,6 +31,7 @@ export function CustomerNotificationsClient({ initial }: { initial: Notification
     });
     if (res.ok) {
       setItems((prev) => prev.map((n) => (n.id === id ? { ...n, isRead: true } : n)));
+      adjustUnreadNotifications(-1);
     }
   }
 
@@ -40,6 +43,7 @@ export function CustomerNotificationsClient({ initial }: { initial: Notification
     });
     if (res.ok) {
       setItems((prev) => prev.map((n) => ({ ...n, isRead: true })));
+      setUnreadNotifications(0);
     }
   }
 

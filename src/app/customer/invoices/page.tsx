@@ -1,13 +1,14 @@
 import type { Metadata } from "next";
+import { FileText, Printer } from "lucide-react";
 import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
+import { formatCustomerDate } from "@/components/customer/order-status";
 import { EmptyState } from "@/components/feedback/Feedback";
 import { Button } from "@/components/ui/Button";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { StatusBadge } from "@/components/ui/StatusBadge";
 import { formatINR } from "@/lib/utils";
-import { getCustomerOrdersList } from "@/modules/commerce/customer-portal-service";
+import { getCustomerInvoicesList } from "@/modules/commerce/customer-orders-service";
 import { getSession } from "@/server/auth/guards";
 
 export const metadata: Metadata = {
@@ -22,61 +23,76 @@ async function InvoicesContent() {
     redirect("/auth/verify-email?next=%2Fcustomer%2Finvoices");
   }
 
-  const orders = await getCustomerOrdersList(session.userId, session.email);
-  const paidOrders = orders.filter((o) => o.paymentStatus === "captured");
+  const paidOrders = await getCustomerInvoicesList(session.userId, session.email);
 
   return (
-    <Card>
-      <CardHeader className="flex flex-row items-center justify-between">
-        <CardTitle>Order Invoices &amp; Receipts ({paidOrders.length})</CardTitle>
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="font-heading text-2xl font-bold tracking-tight text-foreground">
+            Invoices &amp; Receipts ({paidOrders.length})
+          </h1>
+          <p className="text-xs text-muted-foreground sm:text-sm">
+            Download or print GST receipts for your verified orders.
+          </p>
+        </div>
         <Link href="/customer/profile">
           <Button size="sm" variant="outline">
-            Update GSTIN / Billing Details
+            Update GSTIN / Billing
           </Button>
         </Link>
-      </CardHeader>
-      <CardContent>
-        {paidOrders.length === 0 ? (
+      </div>
+
+      {paidOrders.length === 0 ? (
+        <section className="rounded-2xl border border-border bg-surface p-6 shadow-sm">
           <EmptyState
             title="No Invoices Issued Yet"
             description="Invoices are generated from verified, completed orders. Add your GSTIN under My Profile for B2B billing."
           />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th className="py-2 pr-4">Order #</th>
-                  <th className="py-2 pr-4">Payment Ref</th>
-                  <th className="py-2 pr-4 text-right">Amount</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2">Date</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {paidOrders.map((ord) => (
-                  <tr key={ord.id}>
-                    <td className="py-2.5 pr-4 font-mono text-xs font-medium">{ord.orderNumber}</td>
-                    <td className="py-2.5 pr-4 font-mono text-xs text-muted-foreground">
-                      {ord.razorpayPaymentId ?? "—"}
-                    </td>
-                    <td className="py-2.5 pr-4 text-right font-semibold tabular-nums">
-                      {formatINR(ord.totalAmount)}
-                    </td>
-                    <td className="py-2.5 pr-4">
-                      <StatusBadge status="active" label="Paid" />
-                    </td>
-                    <td className="py-2.5 font-mono text-xs text-muted-foreground">
-                      {ord.createdAt.toISOString().slice(0, 10)}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+        </section>
+      ) : (
+        <div className="space-y-3">
+          {paidOrders.map((ord) => (
+            <article
+              key={ord.id}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface p-4 shadow-sm"
+            >
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="inline-flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-brand-light-green text-brand-primary">
+                  <FileText className="h-5 w-5" aria-hidden="true" />
+                </div>
+                <div className="min-w-0">
+                  <p className="truncate font-mono text-sm font-bold text-foreground">
+                    #{ord.orderNumber}
+                  </p>
+                  <p className="truncate text-xs text-muted-foreground">
+                    {formatCustomerDate(ord.createdAt)}
+                    {ord.razorpayPaymentId ? ` · Ref: ${ord.razorpayPaymentId}` : ""}
+                  </p>
+                </div>
+              </div>
+              <div className="flex items-center gap-3">
+                <div className="text-right">
+                  <p className="text-sm font-bold tabular-nums text-foreground">
+                    {formatINR(ord.totalAmount)}
+                  </p>
+                  <StatusBadge status="active" label="Paid" />
+                </div>
+                <Link href={`/customer/orders/${ord.id}?print=1`}>
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    leftIcon={<Printer className="h-3.5 w-3.5" />}
+                  >
+                    Print
+                  </Button>
+                </Link>
+              </div>
+            </article>
+          ))}
+        </div>
+      )}
+    </div>
   );
 }
 
