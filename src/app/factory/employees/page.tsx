@@ -1,80 +1,42 @@
+import { asc, eq } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
-import { EmptyState } from "@/components/feedback/Feedback";
 import { FactoryShell } from "@/components/factory/FactoryShell";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
-import { StatusBadge } from "@/components/ui/StatusBadge";
-import { listFactoryEmployees } from "@/modules/manufacturing/factory-service";
+import { HrHubClient } from "@/components/factory/hr/HrHubClient";
+import { getHrOverview, listHrEmployees } from "@/modules/manufacturing/hr-service";
 import { PERMISSION_CODES } from "@/server/auth/constants";
+import { getDb } from "@/server/db/client";
+import { factoryDepartments } from "@/server/db/schema";
 
 export const metadata: Metadata = {
-  title: "Employees — Factory Portal",
+  title: "HR Hub — Factory Portal",
   robots: { index: false, follow: false },
 };
 
-async function EmployeesContent({ organizationId }: { organizationId: string }) {
-  const result = await listFactoryEmployees(organizationId);
+async function HrHubContent({ organizationId }: { organizationId: string }) {
+  const [overview, employeeResult, departments] = await Promise.all([
+    getHrOverview(organizationId),
+    listHrEmployees(organizationId, { page: 1, pageSize: 50 }),
+    getDb()
+      .select({ id: factoryDepartments.id, name: factoryDepartments.name })
+      .from(factoryDepartments)
+      .where(eq(factoryDepartments.organizationId, organizationId))
+      .orderBy(asc(factoryDepartments.name))
+      .catch(() => []),
+  ]);
+
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>Factory Employees</CardTitle>
-      </CardHeader>
-      <CardContent>
-        {result.items.length === 0 ? (
-          <EmptyState
-            title="No Employees Found"
-            description="Invited and active factory employees will appear here."
-          />
-        ) : (
-          <div className="overflow-x-auto">
-            <table className="w-full border-collapse text-left text-sm">
-              <thead className="border-b border-border text-xs uppercase text-muted-foreground">
-                <tr>
-                  <th className="py-2 pr-4">Code</th>
-                  <th className="py-2 pr-4">Name</th>
-                  <th className="py-2 pr-4">Designation</th>
-                  <th className="py-2 pr-4">Status</th>
-                  <th className="py-2">Detail</th>
-                </tr>
-              </thead>
-              <tbody className="divide-y divide-border">
-                {result.items.map((e) => (
-                  <tr key={e.id}>
-                    <td className="py-2.5 pr-4 font-mono text-xs">{e.employeeCode}</td>
-                    <td className="py-2.5 pr-4 font-medium">{e.fullName}</td>
-                    <td className="py-2.5 pr-4 text-muted-foreground">{e.designation ?? "—"}</td>
-                    <td className="py-2.5 pr-4">
-                      <StatusBadge
-                        status={e.employmentStatus === "active" ? "active" : "pending"}
-                        label={e.employmentStatus}
-                      />
-                    </td>
-                    <td className="py-2.5">
-                      <Link
-                        href={`/factory/employees/${e.id}`}
-                        className="text-brand-primary hover:underline"
-                      >
-                        View →
-                      </Link>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-      </CardContent>
-    </Card>
+    <HrHubClient
+      initialOverview={overview}
+      initialEmployees={employeeResult.items}
+      initialDepartments={departments}
+    />
   );
 }
 
 export default function FactoryEmployeesPage() {
   return (
-    <FactoryShell
-      pageTitle="Employees"
-      requiredPermission={PERMISSION_CODES.FACTORY_EMPLOYEES_READ}
-    >
-      {(ctx) => <EmployeesContent organizationId={ctx.organizationId} />}
+    <FactoryShell pageTitle="HR Hub" requiredPermission={PERMISSION_CODES.FACTORY_EMPLOYEES_READ}>
+      {(ctx) => <HrHubContent organizationId={ctx.organizationId} />}
     </FactoryShell>
   );
 }
