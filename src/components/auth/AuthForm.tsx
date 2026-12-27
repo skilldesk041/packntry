@@ -17,6 +17,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import { InlineAlert } from "@/components/feedback/Feedback";
+import { GoogleAuthModal, type GoogleAuthStatusPhase } from "@/components/auth/GoogleAuthModal";
 import { FormField } from "@/components/forms/FormField";
 import { Input, PasswordInput } from "@/components/forms/Input";
 import { Button } from "@/components/ui/Button";
@@ -24,6 +25,7 @@ import { Dialog } from "@/components/ui/Dialog";
 import { APP_IDENTITY } from "@/config/app";
 import { authClient } from "@/lib/auth-client";
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
+import { rememberGoogleAccount } from "@/lib/remembered-google-accounts";
 import { cn } from "@/lib/utils";
 
 export interface AuthFormProps {
@@ -67,6 +69,9 @@ export function AuthForm({
   const [pinOpen, setPinOpen] = useState(false);
   const [pin, setPin] = useState("");
   const [pinError, setPinError] = useState<string | null>(null);
+  const [googleModalOpen, setGoogleModalOpen] = useState(false);
+  const [googlePhase, setGooglePhase] = useState<GoogleAuthStatusPhase>("idle");
+  const [googleModalError, setGoogleModalError] = useState<string | null>(null);
   const closePin = useCallback(() => {
     setPinOpen(false);
     setPin("");
@@ -115,6 +120,14 @@ export function AuthForm({
         return true;
       }
 
+      if (fbUser.providerData.some((p) => p.providerId === "google.com")) {
+        rememberGoogleAccount({
+          email: fbUser.email,
+          displayName: fbUser.displayName,
+          photoURL: fbUser.photoURL,
+        });
+      }
+
       setInfoMessage(`Signed in as ${fbUser.email}. Redirecting...`);
       router.push(redirectTo);
       router.refresh();
@@ -142,23 +155,49 @@ export function AuthForm({
       });
   }, [establishFirebaseSession, isGooglePortal]);
 
-  async function handleGoogleSignIn() {
+  function handleGoogleSignIn() {
+    if (submitting) return;
+    setErrorMessage(null);
+    setInfoMessage(null);
+    setGoogleModalError(null);
+    setGooglePhase("idle");
+    setGoogleModalOpen(true);
+  }
+
+  async function executeGoogleAuth(loginHint?: string) {
     if (submitting) return;
     const fbAuth = getFirebaseAuth();
     if (!fbAuth) {
-      setErrorMessage("Firebase authentication is not configured.");
+      const msg = "Firebase authentication is not configured.";
+      setGooglePhase("error");
+      setGoogleModalError(msg);
+      setErrorMessage(msg);
       return;
     }
 
     setSubmitting(true);
     setErrorMessage(null);
     setInfoMessage(null);
+    setGoogleModalError(null);
+    setGooglePhase("connecting");
 
     try {
       const provider = new GoogleAuthProvider();
-      provider.setCustomParameters({ prompt: "select_account" });
+      provider.setCustomParameters(
+        loginHint
+          ? { prompt: "select_account", login_hint: loginHint }
+          : { prompt: "select_account" }
+      );
       const cred = await signInWithPopup(fbAuth, provider);
-      await establishFirebaseSession(cred.user);
+      setGooglePhase("verifying");
+      const ok = await establishFirebaseSession(cred.user);
+      if (ok) {
+        setGooglePhase("signing_in");
+        setGoogleModalOpen(false);
+      } else {
+        setGooglePhase("error");
+        setGoogleModalError("Unable to complete sign-in for this portal. Please verify access.");
+      }
     } catch (err) {
       const code =
         err && typeof err === "object" && "code" in err
@@ -166,18 +205,30 @@ export function AuthForm({
           : "";
       if (code === "auth/popup-blocked") {
         const provider = new GoogleAuthProvider();
-        provider.setCustomParameters({ prompt: "select_account" });
+        provider.setCustomParameters(
+          loginHint
+            ? { prompt: "select_account", login_hint: loginHint }
+            : { prompt: "select_account" }
+        );
         await signInWithRedirect(fbAuth, provider);
         return;
       }
       if (code === "auth/popup-closed-by-user" || code === "auth/cancelled-popup-request") {
-        setErrorMessage("Google sign-in popup was closed before completing.");
+        const msg = "Google sign-in was cancelled before completing.";
+        setGooglePhase("cancelled");
+        setGoogleModalError(msg);
       } else if (code === "auth/operation-not-allowed") {
-        setErrorMessage("Google sign-in is not enabled in Firebase Console yet.");
+        const msg = "Google sign-in is not enabled in Firebase Console yet.";
+        setGooglePhase("error");
+        setGoogleModalError(msg);
       } else if (code === "auth/unauthorized-domain") {
-        setErrorMessage("This domain is not authorized in Firebase Console.");
+        const msg = "This domain is not authorized in Firebase Console.";
+        setGooglePhase("error");
+        setGoogleModalError(msg);
       } else {
-        setErrorMessage(err instanceof Error ? err.message : "Unable to sign in with Google.");
+        const msg = err instanceof Error ? err.message : "Unable to sign in with Google.";
+        setGooglePhase("error");
+        setGoogleModalError(msg);
       }
     } finally {
       setSubmitting(false);
@@ -602,6 +653,18 @@ export function AuthForm({
               </>
             )}
           </form>
+
+          <GoogleAuthModal
+            open={googleModalOpen}
+            onClose={() => {
+              setGoogleModalOpen(false);
+              setGooglePhase("idle");
+              setGoogleModalError(null);
+            }}
+            phase={googlePhase}
+            errorMessage={googleModalError}
+            onContinueWithGoogle={executeGoogleAuth}
+          />
 
           {isAdmin && (
             <Dialog

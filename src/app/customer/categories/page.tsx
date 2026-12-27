@@ -1,10 +1,7 @@
 import type { Metadata } from "next";
-import { ArrowRight, Layers } from "lucide-react";
-import Link from "next/link";
 import { redirect } from "next/navigation";
 import { Suspense } from "react";
-import { EmptyState } from "@/components/feedback/Feedback";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
+import { CustomerCategoriesClient } from "@/components/customer/CustomerCategoriesClient";
 import { getPublishedCategories } from "@/modules/commerce/customer-portal-service";
 import { getSession } from "@/server/auth/guards";
 
@@ -12,6 +9,23 @@ export const metadata: Metadata = {
   title: "Categories — Customer Portal",
   robots: { index: false, follow: false },
 };
+
+function CategoriesSkeleton() {
+  return (
+    <div className="space-y-4 animate-pulse" aria-label="Loading categories">
+      <div className="space-y-2">
+        <div className="h-7 w-48 rounded-md bg-muted-surface" />
+        <div className="h-4 w-72 rounded-md bg-muted-surface" />
+      </div>
+      <div className="h-10 w-full rounded-xl bg-muted-surface" />
+      <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+        {Array.from({ length: 6 }).map((_, i) => (
+          <div key={i} className="h-44 rounded-2xl bg-muted-surface" />
+        ))}
+      </div>
+    </div>
+  );
+}
 
 async function CategoriesContent() {
   const session = await getSession();
@@ -21,59 +35,22 @@ async function CategoriesContent() {
   }
 
   const categories = await getPublishedCategories();
+  const serialized = categories.map((c) => ({
+    id: c.id,
+    slug: c.slug,
+    name: c.name,
+    description: c.description,
+    displayOrder: c.displayOrder,
+    productCount: c.productCount,
+    createdAt: c.createdAt.toISOString(),
+  }));
 
-  return (
-    <div className="space-y-6">
-      {categories.length === 0 ? (
-        <Card>
-          <CardContent className="py-12">
-            <EmptyState
-              title="No Categories Published"
-              description="Product categories published to the Packntry marketplace will appear here."
-            />
-          </CardContent>
-        </Card>
-      ) : (
-        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          {categories.map((cat) => (
-            <Link
-              key={cat.id}
-              href={`/customer/products?category=${encodeURIComponent(cat.slug)}`}
-              className="group block"
-            >
-              <Card className="h-full transition-colors group-hover:border-brand-primary/50">
-                <CardHeader className="flex flex-row items-center justify-between pb-2">
-                  <span className="inline-flex h-9 w-9 items-center justify-center rounded-lg bg-brand-light-green text-brand-primary">
-                    <Layers className="h-4 w-4" aria-hidden="true" />
-                  </span>
-                  <ArrowRight
-                    className="h-4 w-4 text-muted-foreground transition-transform group-hover:translate-x-0.5 group-hover:text-brand-primary"
-                    aria-hidden="true"
-                  />
-                </CardHeader>
-                <CardContent className="space-y-1">
-                  <CardTitle className="text-base">{cat.name}</CardTitle>
-                  {cat.description && (
-                    <p className="line-clamp-2 text-xs text-muted-foreground">{cat.description}</p>
-                  )}
-                  <p className="pt-1 text-xs font-medium text-brand-primary">
-                    {cat.productCount} published {cat.productCount === 1 ? "product" : "products"}
-                  </p>
-                </CardContent>
-              </Card>
-            </Link>
-          ))}
-        </div>
-      )}
-    </div>
-  );
+  return <CustomerCategoriesClient initialCategories={serialized} />;
 }
 
 export default function CustomerCategoriesPage() {
   return (
-    <Suspense
-      fallback={<div className="py-8 text-sm text-muted-foreground">Loading categories...</div>}
-    >
+    <Suspense fallback={<CategoriesSkeleton />}>
       <CategoriesContent />
     </Suspense>
   );

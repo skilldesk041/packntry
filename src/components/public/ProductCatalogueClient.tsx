@@ -32,7 +32,7 @@ import {
 import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useRef, useState, useSyncExternalStore } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { QuickLoginModal } from "@/components/auth/QuickLoginModal";
 import { useCustomerCart } from "@/components/customer/CustomerCartContext";
 import { EmptyState } from "@/components/feedback/Feedback";
@@ -45,6 +45,11 @@ import { usePwaInstall } from "@/components/pwa/PwaInstallProvider";
 import { ProductImage } from "@/components/shared/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { getClientCustomerSession } from "@/lib/customer-session-client";
+import {
+  getClientWishlistIds,
+  mutateWishlistItem,
+  subscribeWishlistIds,
+} from "@/lib/wishlist-client";
 import { cn, formatINR } from "@/lib/utils";
 import type {
   PublicCategorySummary,
@@ -149,6 +154,20 @@ function MarketplaceProductCard({
   const [buying, setBuying] = useState(false);
   const [saved, setSaved] = useState(false);
 
+  useEffect(() => {
+    let active = true;
+    void getClientWishlistIds().then((ids) => {
+      if (active) setSaved(ids.has(item.id));
+    });
+    const unsubscribe = subscribeWishlistIds((ids) => {
+      if (active) setSaved(ids.has(item.id));
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [item.id]);
+
   const firstImg = item.images[0];
   const numericPrice = Number(item.publicPriceInr ?? 0);
   const hasPrice = Number.isFinite(numericPrice) && numericPrice > 0;
@@ -195,23 +214,16 @@ function MarketplaceProductCard({
   }
 
   async function handleWishlist() {
-    try {
-      const res = await fetch("/api/customer/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: item.id }),
-      });
-      if (res.status === 401 || res.status === 403) {
-        onWishlistNotice("Sign in to save products to your wishlist.");
-        return;
-      }
-      const json = (await res.json().catch(() => ({}))) as { data?: { saved?: boolean } };
-      if (res.ok) {
-        setSaved(Boolean(json.data?.saved));
-      }
-    } catch {
-      onWishlistNotice("Unable to update wishlist right now.");
+    const result = await mutateWishlistItem(item.id, "toggle");
+    if (result.status === "unauthenticated") {
+      onRequireLogin(item.name);
+      return;
     }
+    if (result.status === "forbidden" || result.status === "error") {
+      onWishlistNotice(result.message);
+      return;
+    }
+    setSaved(result.saved);
   }
 
   return (

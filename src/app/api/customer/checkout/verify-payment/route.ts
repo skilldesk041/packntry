@@ -5,7 +5,12 @@ import { NextResponse } from "next/server";
 import { z } from "zod";
 import { requireActiveUser } from "@/server/auth/guards";
 import { getDb } from "@/server/db/client";
-import { paymentTransactions } from "@/server/db/schema";
+import {
+  marketplaceNotifications,
+  marketplaceOrderEvents,
+  marketplaceOrders,
+  paymentTransactions,
+} from "@/server/db/schema";
 import { getRazorpayServerConfig } from "@/server/payments/razorpay-config";
 import { toSafeErrorResponse } from "@/server/errors";
 
@@ -61,10 +66,82 @@ export async function POST(request: Request) {
       .limit(1);
 
     if (!existingTxn) {
-      return NextResponse.json(
-        { error: { code: "ORDER_NOT_FOUND", message: "Payment order record not found." } },
-        { status: 404 }
-      );
+      // Allow verifying marketplaceOrders created directly without a legacy paymentTransactions row
+      try {
+        const [mktOnly] = await db
+          .select({
+            id: marketplaceOrders.id,
+            userId: marketplaceOrders.userId,
+            orderNumber: marketplaceOrders.orderNumber,
+            paymentStatus: marketplaceOrders.paymentStatus,
+            status: marketplaceOrders.status,
+          })
+          .from(marketplaceOrders)
+          .where(eq(marketplaceOrders.razorpayOrderId, parsed.data.razorpay_order_id))
+          .limit(1);
+
+        if (!mktOnly) {
+          return NextResponse.json(
+            { error: { code: "ORDER_NOT_FOUND", message: "Payment order record not found." } },
+            { status: 404 }
+          );
+        }
+        if (mktOnly.userId !== user.userId) {
+          return NextResponse.json(
+            {
+              error: {
+                code: "FORBIDDEN",
+                message: "You are not authorized to verify this order.",
+              },
+            },
+            { status: 403 }
+          );
+        }
+        if (mktOnly.paymentStatus !== "captured") {
+          await db
+            .update(marketplaceOrders)
+            .set({
+              razorpayPaymentId: parsed.data.razorpay_payment_id,
+              paymentStatus: "captured",
+              status: mktOnly.status === "payment_pending" ? "confirmed" : mktOnly.status,
+              updatedAt: new Date(),
+            })
+            .where(eq(marketplaceOrders.id, mktOnly.id));
+
+          await db.insert(marketplaceOrderEvents).values({
+            orderId: mktOnly.id,
+            status: "confirmed",
+            title: "Payment Verified & Order Confirmed",
+            description: `Razorpay Payment ID: ${parsed.data.razorpay_payment_id}`,
+            actorUserId: user.userId,
+          });
+
+          await db.insert(marketplaceNotifications).values({
+            userId: user.userId,
+            title: `Payment Verified for ${mktOnly.orderNumber}`,
+            message: "Your payment was verified and your order is now confirmed.",
+            type: "order",
+            linkHref: `/customer/orders/${mktOnly.id}`,
+          });
+        }
+
+        revalidatePath("/customer/orders");
+        revalidatePath(`/customer/orders/${mktOnly.id}`);
+        revalidatePath("/customer/track");
+        revalidatePath("/customer/invoices");
+        revalidatePath("/factory/orders");
+
+        return NextResponse.json({
+          ok: true,
+          orderNumber: mktOnly.orderNumber,
+          paymentId: parsed.data.razorpay_payment_id,
+        });
+      } catch {
+        return NextResponse.json(
+          { error: { code: "ORDER_NOT_FOUND", message: "Payment order record not found." } },
+          { status: 404 }
+        );
+      }
     }
 
     // Ownership check (prevents IDOR verification against another customer's payment order).
@@ -87,9 +164,55 @@ export async function POST(request: Request) {
         .where(eq(paymentTransactions.id, existingTxn.id));
     }
 
+    try {
+      const [mktOrder] = await db
+        .select({
+          id: marketplaceOrders.id,
+          userId: marketplaceOrders.userId,
+          orderNumber: marketplaceOrders.orderNumber,
+          paymentStatus: marketplaceOrders.paymentStatus,
+          status: marketplaceOrders.status,
+        })
+        .from(marketplaceOrders)
+        .where(eq(marketplaceOrders.razorpayOrderId, parsed.data.razorpay_order_id))
+        .limit(1);
+
+      if (mktOrder && mktOrder.userId === user.userId && mktOrder.paymentStatus !== "captured") {
+        await db
+          .update(marketplaceOrders)
+          .set({
+            razorpayPaymentId: parsed.data.razorpay_payment_id,
+            paymentStatus: "captured",
+            status: mktOrder.status === "payment_pending" ? "confirmed" : mktOrder.status,
+            updatedAt: new Date(),
+          })
+          .where(eq(marketplaceOrders.id, mktOrder.id));
+
+        await db.insert(marketplaceOrderEvents).values({
+          orderId: mktOrder.id,
+          status: "confirmed",
+          title: "Payment Verified & Order Confirmed",
+          description: `Razorpay Payment ID: ${parsed.data.razorpay_payment_id}`,
+          actorUserId: user.userId,
+        });
+
+        await db.insert(marketplaceNotifications).values({
+          userId: user.userId,
+          title: `Payment Verified for ${mktOrder.orderNumber}`,
+          message: "Your payment was verified and your order is now confirmed.",
+          type: "order",
+          linkHref: `/customer/orders/${mktOrder.id}`,
+        });
+      }
+    } catch {
+      // Gracefully skip if marketplace_* tables are not migrated yet
+    }
+
     revalidatePath("/customer/orders");
     revalidatePath("/customer/track");
+    revalidatePath("/customer/invoices");
     revalidatePath("/factory/accounts/razorpay");
+    revalidatePath("/factory/orders");
 
     return NextResponse.json({
       ok: true,

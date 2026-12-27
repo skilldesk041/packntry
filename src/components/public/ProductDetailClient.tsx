@@ -36,6 +36,11 @@ import { KeyValueList } from "@/components/data-display/DetailView";
 import { EnquiryForm } from "@/components/public/EnquiryForm";
 import { FormattedProductDescription } from "@/components/public/FormattedProductDescription";
 import { getClientCustomerSession } from "@/lib/customer-session-client";
+import {
+  getClientWishlistIds,
+  mutateWishlistItem,
+  subscribeWishlistIds,
+} from "@/lib/wishlist-client";
 import { cn, formatINR } from "@/lib/utils";
 import type {
   PublicProductDetail,
@@ -74,6 +79,20 @@ export function ProductDetailClient({
   const [quickLoginOpen, setQuickLoginOpen] = useState(false);
   const [wishlisted, setWishlisted] = useState(false);
   const [wishlistNotice, setWishlistNotice] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getClientWishlistIds().then((ids) => {
+      if (active) setWishlisted(ids.has(product.id));
+    });
+    const unsubscribe = subscribeWishlistIds((ids) => {
+      if (active) setWishlisted(ids.has(product.id));
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, [product.id]);
 
   // Delivery PIN code check state
   const [pincode, setPincode] = useState("");
@@ -206,23 +225,16 @@ export function ProductDetailClient({
 
   async function handleWishlistToggle() {
     setWishlistNotice(null);
-    try {
-      const res = await fetch("/api/customer/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId: product.id }),
-      });
-      if (res.status === 401 || res.status === 403) {
-        setWishlistNotice("Sign in to save items to your wishlist.");
-        return;
-      }
-      const json = (await res.json().catch(() => ({}))) as { data?: { saved?: boolean } };
-      if (res.ok) {
-        setWishlisted(Boolean(json.data?.saved));
-      }
-    } catch {
-      setWishlistNotice("Unable to update wishlist right now.");
+    const result = await mutateWishlistItem(product.id, "toggle");
+    if (result.status === "unauthenticated") {
+      setQuickLoginOpen(true);
+      return;
     }
+    if (result.status === "forbidden" || result.status === "error") {
+      setWishlistNotice(result.message);
+      return;
+    }
+    setWishlisted(result.saved);
   }
 
   function handlePinCheck(e: FormEvent) {

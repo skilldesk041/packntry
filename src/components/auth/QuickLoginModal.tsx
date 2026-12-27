@@ -10,6 +10,7 @@ import { Button } from "@/components/ui/Button";
 import { Dialog } from "@/components/ui/Dialog";
 import { getFirebaseAuth, isFirebaseConfigured } from "@/lib/firebase";
 import { invalidateClientCustomerSession } from "@/lib/customer-session-client";
+import { rememberGoogleAccount } from "@/lib/remembered-google-accounts";
 
 export interface QuickLoginModalProps {
   open: boolean;
@@ -73,6 +74,12 @@ export function QuickLoginModal({
         setErrorMessage(payload.error?.message || "Unable to complete sign-in. Please try again.");
         return;
       }
+
+      rememberGoogleAccount({
+        email: cred.user.email,
+        displayName: cred.user.displayName,
+        photoURL: cred.user.photoURL,
+      });
 
       setStatusMessage(
         `Signed in as ${cred.user.displayName || cred.user.email}. Taking you to checkout...`

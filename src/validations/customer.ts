@@ -44,6 +44,7 @@ export const savedAddressSchema = z.object({
 
 export const wishlistToggleSchema = z.object({
   productId: z.string().uuid(),
+  action: z.enum(["toggle", "add", "remove"]).optional().default("toggle"),
 });
 
 export const createSupportTicketSchema = z.object({
@@ -90,8 +91,33 @@ export const bulkOrderEnquirySchema = z.object({
   message: z.string().trim().min(10, "Provide delivery timeline or requirements.").max(2000),
 });
 
+export const DASHBOARD_PERIODS = ["7d", "30d", "90d", "year", "all", "custom"] as const;
+export type DashboardPeriod = (typeof DASHBOARD_PERIODS)[number];
+
+export const dashboardQuerySchema = z.object({
+  period: z.enum(DASHBOARD_PERIODS).default("30d"),
+  from: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format.")
+    .optional(),
+  to: z
+    .string()
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Use YYYY-MM-DD date format.")
+    .optional(),
+});
+
+export const reorderVerifySchema = z.object({
+  productId: z.string().uuid(),
+  historicalUnitPriceInr: z.number().nonnegative().optional(),
+  quantity: z.number().int().min(1).max(1000).default(1),
+});
+
 export type UpdateProfileInput = z.infer<typeof updateProfileSchema>;
 export type SavedAddressInput = z.infer<typeof savedAddressSchema>;
 export type CreateSupportTicketInput = z.infer<typeof createSupportTicketSchema>;
 export type CreateReturnRequestInput = z.infer<typeof createReturnRequestSchema>;
 export type BulkOrderEnquiryInput = z.infer<typeof bulkOrderEnquirySchema>;
+export type DashboardQueryInput = z.infer<typeof dashboardQuerySchema>;
+export type ReorderVerifyInput = z.infer<typeof reorderVerifySchema>;

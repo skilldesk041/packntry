@@ -1,25 +1,49 @@
 import { Suspense, type ReactNode } from "react";
 import { CustomerCartProvider } from "@/components/customer/CustomerCartContext";
-import { PersistentPortalFrame } from "@/components/layout/PersistentPortalFrame";
+import { CustomerPortalLayout } from "@/components/customer/CustomerPortalLayout";
 import { PORTAL_NAVIGATION } from "@/config/navigation";
 import { PORTALS } from "@/config/portals";
-import { getSession } from "@/server/auth/guards";
+import { getCustomerShellCounts } from "@/modules/commerce/customer-portal-service";
+import { getSession, getUserPortalAccess } from "@/server/auth/guards";
 
 async function CustomerLayoutShell({ children }: { children: ReactNode }) {
   const session = await getSession().catch(() => null);
+  const [counts, access] = session
+    ? await Promise.all([
+        getCustomerShellCounts(session.userId).catch(() => ({
+          wishlistCount: 0,
+          unreadNotifications: 0,
+        })),
+        getUserPortalAccess(session.userId).catch(() => null),
+      ])
+    : [{ wishlistCount: 0, unreadNotifications: 0 }, null];
+
   return (
     <CustomerCartProvider>
-      <PersistentPortalFrame
+      <CustomerPortalLayout
         portalName={PORTALS.customer.name}
-        portalHref="/customer"
         loginPath="/customer/login"
         authPaths={["/customer/register"]}
         signOutRedirectTo="/customer/login"
         navGroups={PORTAL_NAVIGATION.customer}
-        userEmail={session?.email}
+        profile={
+          session
+            ? {
+                userId: session.userId,
+                email: session.email,
+                displayName: session.displayName,
+                phone: null,
+                customerTier: access?.customerTier ?? null,
+                hasFactoryAccess: Boolean(access?.hasFactoryAccess),
+                isPlatformAdmin: Boolean(access?.isPlatformAdmin),
+              }
+            : null
+        }
+        initialWishlistCount={counts.wishlistCount}
+        initialUnreadNotifications={counts.unreadNotifications}
       >
         {children}
-      </PersistentPortalFrame>
+      </CustomerPortalLayout>
     </CustomerCartProvider>
   );
 }

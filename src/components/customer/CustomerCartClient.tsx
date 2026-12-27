@@ -10,6 +10,7 @@ import { EmptyState } from "@/components/feedback/Feedback";
 import { Button } from "@/components/ui/Button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/Card";
 import { getClientCustomerSession } from "@/lib/customer-session-client";
+import { mutateWishlistItem } from "@/lib/wishlist-client";
 import { formatINR } from "@/lib/utils";
 
 export function CustomerCartClient() {
@@ -37,22 +38,18 @@ export function CustomerCartClient() {
 
   async function handleMoveToWishlist(productId: string) {
     setWishlistMsg(null);
-    try {
-      const res = await fetch("/api/customer/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId }),
-      });
-      if (res.status === 401 || res.status === 403) {
-        setWishlistMsg("Sign in to move items to your wishlist.");
-        return;
-      }
-      if (res.ok) {
-        removeItem(productId);
-        setWishlistMsg("Moved item to your wishlist.");
-      }
-    } catch {
-      setWishlistMsg("Unable to update wishlist right now.");
+    const result = await mutateWishlistItem(productId, "add");
+    if (result.status === "unauthenticated") {
+      setQuickLoginOpen(true);
+      return;
+    }
+    if (result.status === "forbidden" || result.status === "error") {
+      setWishlistMsg(result.message);
+      return;
+    }
+    if (result.saved) {
+      removeItem(productId);
+      setWishlistMsg("Moved item to your wishlist.");
     }
   }
 

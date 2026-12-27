@@ -26,6 +26,11 @@ import { Breadcrumbs } from "@/components/navigation/Navigation";
 import { ProductImage } from "@/components/shared/ProductImage";
 import { Button } from "@/components/ui/Button";
 import { getClientCustomerSession } from "@/lib/customer-session-client";
+import {
+  getClientWishlistIds,
+  mutateWishlistItem,
+  subscribeWishlistIds,
+} from "@/lib/wishlist-client";
 import { cn, formatINR } from "@/lib/utils";
 import type {
   PublicCategorySummary,
@@ -150,6 +155,20 @@ export function SearchResultsClient({
   const [savedIds, setSavedIds] = useState<Set<string>>(() => new Set());
   const [notice, setNotice] = useState<string | null>(null);
   const [quickLoginProduct, setQuickLoginProduct] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    void getClientWishlistIds().then((ids) => {
+      if (active) setSavedIds(ids);
+    });
+    const unsubscribe = subscribeWishlistIds((ids) => {
+      if (active) setSavedIds(ids);
+    });
+    return () => {
+      active = false;
+      unsubscribe();
+    };
+  }, []);
 
   // Filter draft state for bottom sheet / sidebar
   const [draftCategory, setDraftCategory] = useState(selectedCategory ?? "");
@@ -320,28 +339,22 @@ export function SearchResultsClient({
 
   async function handleToggleWishlist(productId: string) {
     setNotice(null);
-    try {
-      const res = await fetch("/api/customer/wishlist", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ productId }),
-      });
-      if (res.status === 401 || res.status === 403) {
-        setNotice("Sign in to save products to your wishlist.");
-        return;
-      }
-      const json = (await res.json().catch(() => ({}))) as { data?: { saved?: boolean } };
-      if (res.ok) {
-        setSavedIds((prev) => {
-          const next = new Set(prev);
-          if (json.data?.saved) next.add(productId);
-          else next.delete(productId);
-          return next;
-        });
-      }
-    } catch {
-      setNotice("Unable to update wishlist right now.");
+    const result = await mutateWishlistItem(productId, "toggle");
+    if (result.status === "unauthenticated") {
+      const matched = items.find((p) => p.id === productId);
+      setQuickLoginProduct(matched?.name ?? "this product");
+      return;
     }
+    if (result.status === "forbidden" || result.status === "error") {
+      setNotice(result.message);
+      return;
+    }
+    setSavedIds((prev) => {
+      const next = new Set(prev);
+      if (result.saved) next.add(productId);
+      else next.delete(productId);
+      return next;
+    });
   }
 
   const activeFilterCount =
